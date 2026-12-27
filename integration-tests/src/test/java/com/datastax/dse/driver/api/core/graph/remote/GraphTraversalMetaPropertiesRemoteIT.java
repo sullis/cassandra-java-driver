@@ -25,18 +25,17 @@ import com.datastax.dse.driver.api.core.graph.DseGraph;
 import com.datastax.dse.driver.api.core.graph.GraphTestSupport;
 import com.datastax.dse.driver.api.core.graph.ScriptGraphStatement;
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import org.apache.tinkerpop.gremlin.process.traversal.AnonymousTraversalSource;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.apache.tinkerpop.gremlin.structure.VertexProperty;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 // INFO: meta props are going away in NGDG
 
@@ -46,17 +45,19 @@ import org.junit.rules.TestRule;
     description = "DSE 5.0.3 required for remote TinkerPop support")
 public class GraphTraversalMetaPropertiesRemoteIT {
 
-  private static final CustomCcmRule CCM_RULE = GraphTestSupport.GRAPH_CCM_RULE_BUILDER.build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      GraphTestSupport.GRAPH_CCM_EXTENSION_BUILDER.build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      GraphTestSupport.getClassicGraphSessionBuilder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      GraphTestSupport.getClassicGraphSessionBuilder(CCM_EXTENSION).build();
 
   private final GraphTraversalSource g =
       AnonymousTraversalSource.traversal()
-          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_RULE.session()).build());
+          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_EXTENSION.session()).build());
 
   /** Builds a simple schema that provides for a vertex with a property with sub properties. */
   public static final String META_PROPS =
@@ -76,7 +77,7 @@ public class GraphTraversalMetaPropertiesRemoteIT {
   @Test
   public void should_parse_meta_properties() {
     // given a schema that defines meta properties.
-    SESSION_RULE.session().execute(ScriptGraphStatement.newInstance(META_PROPS));
+    SESSION_EXTENSION.session().execute(ScriptGraphStatement.newInstance(META_PROPS));
 
     // when adding a vertex with that meta property
     Vertex v =

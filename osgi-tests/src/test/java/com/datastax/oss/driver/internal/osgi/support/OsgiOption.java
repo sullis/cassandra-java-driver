@@ -17,16 +17,18 @@
  */
 package com.datastax.oss.driver.internal.osgi.support;
 
-import java.util.List;
-import org.ops4j.pax.exam.TestContainer;
-import org.ops4j.pax.exam.TestProbeBuilder;
-import org.ops4j.pax.exam.spi.StagedExamReactor;
-import org.ops4j.pax.exam.spi.StagedExamReactorFactory;
+/** Something to provision in the OSGi framework of an {@link OsgiContainerExtension}. */
+@FunctionalInterface
+public interface OsgiOption {
 
-public class CcmExamReactorFactory implements StagedExamReactorFactory {
+  void applyTo(OsgiContainerExtension.Setup setup);
 
-  @Override
-  public StagedExamReactor create(List<TestContainer> containers, List<TestProbeBuilder> mProbes) {
-    return new CcmStagedReactor(containers, mProbes);
+  /** Combines several options into one. */
+  static OsgiOption of(OsgiOption... options) {
+    return setup -> {
+      for (OsgiOption option : options) {
+        option.applyTo(setup);
+      }
+    };
   }
 }

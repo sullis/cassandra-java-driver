@@ -30,7 +30,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import java.util.Arrays;
@@ -52,7 +52,7 @@ import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.assertj.core.api.Assumptions;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public abstract class GraphTraversalRemoteITBase {
 
@@ -64,7 +64,7 @@ public abstract class GraphTraversalRemoteITBase {
 
   protected abstract SocialTraversalSource socialTraversalSource();
 
-  protected abstract CustomCcmRule ccmRule();
+  protected abstract CustomCcmExtension ccmExtension();
 
   /**
    * Ensures that a previously returned {@link Vertex}'s {@link Vertex#id()} can be used as an input

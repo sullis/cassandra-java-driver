@@ -24,24 +24,20 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatCode;
 import com.datastax.dse.driver.api.core.data.geometry.Point;
 import com.datastax.dse.driver.api.core.graph.predicates.Geo;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.assertj.core.api.Assumptions;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public abstract class GraphGeoSearchIndexITBase {
 
   protected abstract boolean isGraphBinary();
 
   protected abstract GraphTraversalSource graphTraversalSource();
 
-  @DataProvider
   public static Object[][] indexTypes() {
     return new Object[][] {{"search"}
 
@@ -57,8 +53,8 @@ public abstract class GraphGeoSearchIndexITBase {
     };
   }
 
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_distance_cartesian_graphson(String indexType) {
     // cartesian is not supported by graph_binary
     Assumptions.assumeThat(isGraphBinary()).isFalse();
@@ -79,8 +75,8 @@ public abstract class GraphGeoSearchIndexITBase {
     assertThat(traversal.toList()).containsOnly("George Bill Steve", "Jill Alice");
   }
 
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_distance_geodetic(String indexType) {
     // in geodetic geometry, the distance between POINT(30 30) and POINT(40 40) is exactly
     // 12.908258700131379

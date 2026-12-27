@@ -20,30 +20,27 @@ package com.datastax.oss.driver.internal.core.protocol;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.context.DriverContext;
 import com.datastax.oss.protocol.internal.NoopCompressor;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class BuiltInCompressorsTest {
 
   @Mock private DriverContext context;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     MockitoAnnotations.initMocks(this);
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_create_instance_for_supported_algorithms(Locale locale) {
     Locale def = Locale.getDefault();
     try {

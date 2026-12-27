@@ -25,7 +25,6 @@ import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.graph.ScriptGraphStatement;
 import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
-import com.tngtech.java.junit.dataprovider.DataProvider;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -39,22 +38,18 @@ public class DseTestDataProviders {
   private static final ScriptGraphStatement NON_IDEMPOTENT_STATEMENT =
       ScriptGraphStatement.builder("non idempotent").setIdempotence(false).build();
 
-  @DataProvider
   public static Object[][] allDseProtocolVersions() {
     return concat(DseProtocolVersion.values());
   }
 
-  @DataProvider
   public static Object[][] allOssProtocolVersions() {
     return concat(DefaultProtocolVersion.values());
   }
 
-  @DataProvider
   public static Object[][] allDseAndOssProtocolVersions() {
     return concat(DefaultProtocolVersion.values(), DseProtocolVersion.values());
   }
 
-  @DataProvider
   public static Object[][] supportedGraphProtocols() {
     return new Object[][] {{GRAPHSON_1_0}, {GRAPHSON_2_0}, {GRAPH_BINARY_1_0}};
   }
@@ -63,7 +58,6 @@ public class DseTestDataProviders {
    * The combination of the default idempotence option and statement setting that produce an
    * idempotent statement.
    */
-  @DataProvider
   public static Object[][] idempotentGraphConfig() {
     return new Object[][] {
       new Object[] {true, UNDEFINED_IDEMPOTENCE_STATEMENT},
@@ -76,7 +70,6 @@ public class DseTestDataProviders {
    * The combination of the default idempotence option and statement setting that produce a non
    * idempotent statement.
    */
-  @DataProvider
   public static Object[][] nonIdempotentGraphConfig() {
     return new Object[][] {
       new Object[] {false, UNDEFINED_IDEMPOTENCE_STATEMENT},
@@ -85,7 +78,6 @@ public class DseTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] allDseProtocolVersionsAndSupportedGraphProtocols() {
     return TestDataProviders.combine(allDseProtocolVersions(), supportedGraphProtocols());
   }

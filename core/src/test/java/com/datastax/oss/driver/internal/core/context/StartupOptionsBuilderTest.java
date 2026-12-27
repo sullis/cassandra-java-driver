@@ -28,12 +28,10 @@ import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.request.Startup;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-@RunWith(DataProviderRunner.class)
 public class StartupOptionsBuilderTest {
 
   private DefaultDriverContext buildMockedContext(String compression) {
@@ -74,8 +72,8 @@ public class StartupOptionsBuilderTest {
     assertDefaultStartupOptions(startup);
   }
 
-  @Test
-  @DataProvider({"lz4", "snappy"})
+  @ParameterizedTest
+  @CsvSource({"lz4", "snappy"})
   public void should_build_startup_options(String compression) {
 
     DefaultDriverContext ctx = buildMockedContext(compression);

@@ -56,20 +56,19 @@ import com.datastax.oss.protocol.internal.response.Error;
 import com.datastax.oss.protocol.internal.response.error.ReadTimeout;
 import com.datastax.oss.protocol.internal.response.error.Unavailable;
 import com.datastax.oss.protocol.internal.response.error.WriteTimeout;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHandlerTestBase {
 
-  @Test
-  @UseDataProvider("allIdempotenceConfigs")
+  @ParameterizedTest
+  @MethodSource("allIdempotenceConfigs")
   public void should_always_try_next_node_if_bootstrapping(
       boolean defaultIdempotence, Statement<?> statement, DseProtocolVersion version) {
 
@@ -115,8 +114,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("allIdempotenceConfigs")
+  @ParameterizedTest
+  @MethodSource("allIdempotenceConfigs")
   public void should_always_rethrow_query_validation_error(
       boolean defaultIdempotence, Statement<?> statement, DseProtocolVersion version) {
 
@@ -157,8 +156,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_try_next_node_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario,
       boolean defaultIdempotence,
@@ -212,8 +211,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_try_same_node_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario,
       boolean defaultIdempotence,
@@ -267,8 +266,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_ignore_error_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario,
       boolean defaultIdempotence,
@@ -319,8 +318,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_rethrow_error_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario,
       boolean defaultIdempotence,
@@ -363,8 +362,8 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndNotIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndNotIdempotent")
   public void should_rethrow_error_if_not_idempotent_and_error_unsafe_or_policy_rethrows(
       FailureScenario failureScenario,
       boolean defaultIdempotence,
@@ -447,7 +446,6 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
     abstract void mockRetryPolicyVerdict(RetryPolicy policy, RetryVerdict verdict);
   }
 
-  @DataProvider
   public static Object[][] failure() {
     return TestDataProviders.fromList(
         new FailureScenario(
@@ -570,18 +568,15 @@ public class ContinuousCqlRequestHandlerRetryTest extends ContinuousCqlRequestHa
         });
   }
 
-  @DataProvider
   public static Object[][] failureAndIdempotent() {
     return combine(failure(), excludeBatchStatements(idempotentConfig()), allDseProtocolVersions());
   }
 
-  @DataProvider
   public static Object[][] failureAndNotIdempotent() {
     return combine(
         failure(), excludeBatchStatements(nonIdempotentConfig()), allDseProtocolVersions());
   }
 
-  @DataProvider
   public static Object[][] allIdempotenceConfigs() {
     return combine(
         excludeBatchStatements(ContinuousCqlRequestHandlerTestBase.allIdempotenceConfigs()),

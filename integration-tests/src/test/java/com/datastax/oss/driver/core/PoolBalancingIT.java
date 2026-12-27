@@ -25,30 +25,32 @@ import com.datastax.oss.driver.api.core.NoNodeAvailableException;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PoolBalancingIT {
 
   private static final int POOL_SIZE = 2;
   private static final int REQUESTS_PER_CONNECTION = 20;
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               DriverConfigLoader.programmaticBuilder()
                   .withInt(DefaultDriverOption.CONNECTION_MAX_REQUESTS, REQUESTS_PER_CONNECTION)
@@ -56,13 +58,10 @@ public class PoolBalancingIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
   private CountDownLatch done;
   private AtomicReference<Throwable> unexpectedErrorRef;
 
-  @Before
+  @BeforeEach
   public void setup() {
     done = new CountDownLatch(1);
     unexpectedErrorRef = new AtomicReference<>();
@@ -97,7 +96,7 @@ public class PoolBalancingIT {
         // Even a single error is a failure, no need to continue
         done.countDown();
       }
-      SESSION_RULE
+      SESSION_EXTENSION
           .session()
           .executeAsync("SELECT release_version FROM system.local")
           .whenComplete(this::reschedule);

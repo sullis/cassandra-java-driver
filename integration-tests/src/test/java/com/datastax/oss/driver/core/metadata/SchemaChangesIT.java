@@ -32,9 +32,9 @@ import com.datastax.oss.driver.api.core.metadata.Metadata;
 import com.datastax.oss.driver.api.core.metadata.schema.SchemaChangeListener;
 import com.datastax.oss.driver.api.core.type.DataTypes;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
@@ -45,28 +45,31 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class SchemaChangesIT {
 
   static {
-    CustomCcmRule.Builder builder = CustomCcmRule.builder();
+    CustomCcmExtension.Builder builder = CustomCcmExtension.builder();
     if (!CcmBridge.isDistributionOf(
         BackendType.DSE, (dist, cass) -> cass.nextStable().compareTo(Version.V4_0_0) >= 0)) {
       builder.withCassandraConfiguration("enable_materialized_views", true);
     }
-    CCM_RULE = builder.build();
+    CCM_EXTENSION = builder.build();
   }
 
-  private static final CustomCcmRule CCM_RULE;
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION;
 
   // A client that we only use to set up the tests
-  private static final SessionRule<CqlSession> ADMIN_SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> ADMIN_SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
@@ -74,16 +77,14 @@ public class SchemaChangesIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static TestRule chain = RuleChain.outerRule(CCM_RULE).around(ADMIN_SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void setup() {
     // Always drop and re-create the keyspace to start from a clean state
-    ADMIN_SESSION_RULE
+    ADMIN_SESSION_EXTENSION
         .session()
-        .execute(String.format("DROP KEYSPACE %s", ADMIN_SESSION_RULE.keyspace()));
-    SessionUtils.createKeyspace(ADMIN_SESSION_RULE.session(), ADMIN_SESSION_RULE.keyspace());
+        .execute(String.format("DROP KEYSPACE %s", ADMIN_SESSION_EXTENSION.keyspace()));
+    SessionUtils.createKeyspace(
+        ADMIN_SESSION_EXTENSION.session(), ADMIN_SESSION_EXTENSION.keyspace());
   }
 
   @Test
@@ -151,11 +152,11 @@ public class SchemaChangesIT {
         "CREATE TABLE foo(k int primary key)",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .orElseThrow(IllegalStateException::new)
                 .getTable(CqlIdentifier.fromInternal("foo")),
         table -> {
-          assertThat(table.getKeyspace()).isEqualTo(ADMIN_SESSION_RULE.keyspace());
+          assertThat(table.getKeyspace()).isEqualTo(ADMIN_SESSION_EXTENSION.keyspace());
           assertThat(table.getName().asInternal()).isEqualTo("foo");
           assertThat(table.getColumns()).containsOnlyKeys(CqlIdentifier.fromInternal("k"));
           assertThat(table.getColumn(CqlIdentifier.fromInternal("k")))
@@ -176,7 +177,7 @@ public class SchemaChangesIT {
         "DROP TABLE foo",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getTable(CqlIdentifier.fromInternal("foo"))),
         (listener, oldTable) -> verify(listener).onTableDropped(oldTable));
   }
@@ -188,7 +189,7 @@ public class SchemaChangesIT {
         "ALTER TABLE foo ADD v int",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getTable(CqlIdentifier.fromInternal("foo"))),
         newTable -> assertThat(newTable.getColumn(CqlIdentifier.fromInternal("v"))).isPresent(),
         (listener, oldTable, newTable) -> verify(listener).onTableUpdated(newTable, oldTable));
@@ -201,10 +202,10 @@ public class SchemaChangesIT {
         "CREATE TYPE t(i int)",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getUserDefinedType(CqlIdentifier.fromInternal("t"))),
         type -> {
-          assertThat(type.getKeyspace()).isEqualTo(ADMIN_SESSION_RULE.keyspace());
+          assertThat(type.getKeyspace()).isEqualTo(ADMIN_SESSION_EXTENSION.keyspace());
           assertThat(type.getName().asInternal()).isEqualTo("t");
           assertThat(type.getFieldNames()).containsExactly(CqlIdentifier.fromInternal("i"));
           assertThat(type.getFieldTypes()).containsExactly(DataTypes.INT);
@@ -219,7 +220,7 @@ public class SchemaChangesIT {
         "DROP TYPE t",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getUserDefinedType(CqlIdentifier.fromInternal("t"))),
         (listener, oldType) -> verify(listener).onUserDefinedTypeDropped(oldType));
   }
@@ -231,7 +232,7 @@ public class SchemaChangesIT {
         "ALTER TYPE t ADD j int",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getUserDefinedType(CqlIdentifier.fromInternal("t"))),
         newType ->
             assertThat(newType.getFieldNames())
@@ -242,7 +243,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_view_creation() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
         .isTrue();
     should_handle_creation(
         "CREATE TABLE scores(user text, game text, score int, PRIMARY KEY (user, game))",
@@ -253,10 +254,10 @@ public class SchemaChangesIT {
             + "WITH CLUSTERING ORDER BY (score DESC, user DESC)",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getView(CqlIdentifier.fromInternal("highscores"))),
         view -> {
-          assertThat(view.getKeyspace()).isEqualTo(ADMIN_SESSION_RULE.keyspace());
+          assertThat(view.getKeyspace()).isEqualTo(ADMIN_SESSION_EXTENSION.keyspace());
           assertThat(view.getName().asInternal()).isEqualTo("highscores");
           assertThat(view.getBaseTable().asInternal()).isEqualTo("scores");
           assertThat(view.includesAllColumns()).isFalse();
@@ -273,7 +274,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_view_drop() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
         .isTrue();
     should_handle_drop(
         ImmutableList.of(
@@ -286,14 +287,14 @@ public class SchemaChangesIT {
         "DROP MATERIALIZED VIEW highscores",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getView(CqlIdentifier.fromInternal("highscores"))),
         (listener, oldView) -> verify(listener).onViewDropped(oldView));
   }
 
   @Test
   public void should_handle_view_update() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V3_0_0) >= 0)
         .isTrue();
     should_handle_update(
         ImmutableList.of(
@@ -306,7 +307,7 @@ public class SchemaChangesIT {
         "ALTER MATERIALIZED VIEW highscores WITH comment = 'The best score for each game'",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getView(CqlIdentifier.fromInternal("highscores"))),
         newView ->
             assertThat(newView.getOptions().get(CqlIdentifier.fromInternal("comment")))
@@ -316,7 +317,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_function_creation() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_creation(
         null,
@@ -324,10 +325,10 @@ public class SchemaChangesIT {
             + "LANGUAGE java AS 'return i;'",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getFunction(CqlIdentifier.fromInternal("id"), DataTypes.INT)),
         function -> {
-          assertThat(function.getKeyspace()).isEqualTo(ADMIN_SESSION_RULE.keyspace());
+          assertThat(function.getKeyspace()).isEqualTo(ADMIN_SESSION_EXTENSION.keyspace());
           assertThat(function.getSignature().getName().asInternal()).isEqualTo("id");
           assertThat(function.getSignature().getParameterTypes()).containsExactly(DataTypes.INT);
           assertThat(function.getReturnType()).isEqualTo(DataTypes.INT);
@@ -340,7 +341,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_function_drop() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_drop(
         ImmutableList.of(
@@ -349,14 +350,14 @@ public class SchemaChangesIT {
         "DROP FUNCTION id",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getFunction(CqlIdentifier.fromInternal("id"), DataTypes.INT)),
         (listener, oldFunction) -> verify(listener).onFunctionDropped(oldFunction));
   }
 
   @Test
   public void should_handle_function_update() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_update_via_drop_and_recreate(
         ImmutableList.of(
@@ -367,7 +368,7 @@ public class SchemaChangesIT {
             + "LANGUAGE java AS 'return j;'",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getFunction(CqlIdentifier.fromInternal("id"), DataTypes.INT)),
         newFunction -> assertThat(newFunction.getBody()).isEqualTo("return j;"),
         (listener, oldFunction, newFunction) ->
@@ -376,7 +377,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_aggregate_creation() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_creation(
         "CREATE FUNCTION plus(i int, j int) RETURNS NULL ON NULL INPUT RETURNS int "
@@ -384,10 +385,10 @@ public class SchemaChangesIT {
         "CREATE AGGREGATE sum(int) SFUNC plus STYPE int INITCOND 0",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getAggregate(CqlIdentifier.fromInternal("sum"), DataTypes.INT)),
         aggregate -> {
-          assertThat(aggregate.getKeyspace()).isEqualTo(ADMIN_SESSION_RULE.keyspace());
+          assertThat(aggregate.getKeyspace()).isEqualTo(ADMIN_SESSION_EXTENSION.keyspace());
           assertThat(aggregate.getSignature().getName().asInternal()).isEqualTo("sum");
           assertThat(aggregate.getSignature().getParameterTypes()).containsExactly(DataTypes.INT);
           assertThat(aggregate.getStateType()).isEqualTo(DataTypes.INT);
@@ -402,7 +403,7 @@ public class SchemaChangesIT {
 
   @Test
   public void should_handle_aggregate_drop() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_drop(
         ImmutableList.of(
@@ -412,14 +413,14 @@ public class SchemaChangesIT {
         "DROP AGGREGATE sum",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getAggregate(CqlIdentifier.fromInternal("sum"), DataTypes.INT)),
         (listener, oldAggregate) -> verify(listener).onAggregateDropped(oldAggregate));
   }
 
   @Test
   public void should_handle_aggregate_update() {
-    assumeThat(CCM_RULE.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
+    assumeThat(CCM_EXTENSION.getCcmBridge().getCassandraVersion().compareTo(Version.V2_2_0) >= 0)
         .isTrue();
     should_handle_update_via_drop_and_recreate(
         ImmutableList.of(
@@ -430,7 +431,7 @@ public class SchemaChangesIT {
         "CREATE AGGREGATE sum(int) SFUNC plus STYPE int INITCOND 1",
         metadata ->
             metadata
-                .getKeyspace(ADMIN_SESSION_RULE.keyspace())
+                .getKeyspace(ADMIN_SESSION_EXTENSION.keyspace())
                 .flatMap(ks -> ks.getAggregate(CqlIdentifier.fromInternal("sum"), DataTypes.INT)),
         newAggregate -> assertThat(newAggregate.getInitCond()).hasValue(1),
         (listener, oldAggregate, newAggregate) ->
@@ -446,7 +447,7 @@ public class SchemaChangesIT {
       CqlIdentifier... keyspaces) {
 
     if (beforeStatement != null) {
-      ADMIN_SESSION_RULE.session().execute(beforeStatement);
+      ADMIN_SESSION_EXTENSION.session().execute(beforeStatement);
     }
 
     SchemaChangeListener listener1 = mock(SchemaChangeListener.class);
@@ -468,9 +469,9 @@ public class SchemaChangesIT {
 
     try (CqlSession session1 =
             SessionUtils.newSession(
-                CCM_RULE, ADMIN_SESSION_RULE.keyspace(), null, listener1, null, loader);
+                CCM_EXTENSION, ADMIN_SESSION_EXTENSION.keyspace(), null, listener1, null, loader);
         CqlSession session2 =
-            SessionUtils.newSession(CCM_RULE, null, null, listener2, null, loader)) {
+            SessionUtils.newSession(CCM_EXTENSION, null, null, listener2, null, loader)) {
 
       session1.execute(createStatement);
 
@@ -501,7 +502,7 @@ public class SchemaChangesIT {
       CqlIdentifier... keyspaces) {
 
     for (String statement : beforeStatements) {
-      ADMIN_SESSION_RULE.session().execute(statement);
+      ADMIN_SESSION_EXTENSION.session().execute(statement);
     }
 
     SchemaChangeListener listener1 = mock(SchemaChangeListener.class);
@@ -519,9 +520,9 @@ public class SchemaChangesIT {
 
     try (CqlSession session1 =
             SessionUtils.newSession(
-                CCM_RULE, ADMIN_SESSION_RULE.keyspace(), null, listener1, null, loader);
+                CCM_EXTENSION, ADMIN_SESSION_EXTENSION.keyspace(), null, listener1, null, loader);
         CqlSession session2 =
-            SessionUtils.newSession(CCM_RULE, null, null, listener2, null, loader)) {
+            SessionUtils.newSession(CCM_EXTENSION, null, null, listener2, null, loader)) {
 
       T oldElement = extract.apply(session1.getMetadata()).orElseThrow(AssertionError::new);
       assertThat(oldElement).isNotNull();
@@ -551,7 +552,7 @@ public class SchemaChangesIT {
       CqlIdentifier... keyspaces) {
 
     for (String statement : beforeStatements) {
-      ADMIN_SESSION_RULE.session().execute(statement);
+      ADMIN_SESSION_EXTENSION.session().execute(statement);
     }
 
     SchemaChangeListener listener1 = mock(SchemaChangeListener.class);
@@ -568,9 +569,9 @@ public class SchemaChangesIT {
 
     try (CqlSession session1 =
             SessionUtils.newSession(
-                CCM_RULE, ADMIN_SESSION_RULE.keyspace(), null, listener1, null, loader);
+                CCM_EXTENSION, ADMIN_SESSION_EXTENSION.keyspace(), null, listener1, null, loader);
         CqlSession session2 =
-            SessionUtils.newSession(CCM_RULE, null, null, listener2, null, loader)) {
+            SessionUtils.newSession(CCM_EXTENSION, null, null, listener2, null, loader)) {
 
       T oldElement = extract.apply(session1.getMetadata()).orElseThrow(AssertionError::new);
       assertThat(oldElement).isNotNull();
@@ -605,7 +606,7 @@ public class SchemaChangesIT {
       CqlIdentifier... keyspaces) {
 
     for (String statement : beforeStatements) {
-      ADMIN_SESSION_RULE.session().execute(statement);
+      ADMIN_SESSION_EXTENSION.session().execute(statement);
     }
 
     SchemaChangeListener listener1 = mock(SchemaChangeListener.class);
@@ -621,9 +622,9 @@ public class SchemaChangesIT {
             .build();
     try (CqlSession session1 =
             SessionUtils.newSession(
-                CCM_RULE, ADMIN_SESSION_RULE.keyspace(), null, listener1, null, loader);
+                CCM_EXTENSION, ADMIN_SESSION_EXTENSION.keyspace(), null, listener1, null, loader);
         CqlSession session2 =
-            SessionUtils.newSession(CCM_RULE, null, null, listener2, null, loader)) {
+            SessionUtils.newSession(CCM_EXTENSION, null, null, listener2, null, loader)) {
 
       T oldElement = extract.apply(session1.getMetadata()).orElseThrow(AssertionError::new);
       assertThat(oldElement).isNotNull();

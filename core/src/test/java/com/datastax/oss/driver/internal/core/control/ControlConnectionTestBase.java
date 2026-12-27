@@ -52,8 +52,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Exchanger;
 import java.util.concurrent.TimeUnit;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.verification.VerificationWithTimeout;
@@ -83,7 +83,7 @@ abstract class ControlConnectionTestBase {
 
   protected ControlConnection controlConnection;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -147,7 +147,7 @@ abstract class ControlConnectionTestBase {
             });
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     adminEventLoopGroup.shutdownGracefully(100, 200, TimeUnit.MILLISECONDS);
   }

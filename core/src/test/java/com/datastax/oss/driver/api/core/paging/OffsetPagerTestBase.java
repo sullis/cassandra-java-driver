@@ -18,25 +18,19 @@
 package com.datastax.oss.driver.api.core.paging;
 
 import com.datastax.oss.driver.TestDataProviders;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public abstract class OffsetPagerTestBase {
 
   /**
    * The fetch size only matters for the async implementation. For sync this will essentially run
    * the same fixture 4 times, but that's not a problem because tests are fast.
    */
-  @DataProvider
   public static Object[][] fetchSizes() {
     return TestDataProviders.fromList(1, 2, 3, 100);
   }
 
-  @DataProvider
   public static Object[][] scenarios() {
     Object[][] fixtures =
         TestDataProviders.fromList(
@@ -57,8 +51,8 @@ public abstract class OffsetPagerTestBase {
     return TestDataProviders.combine(fixtures, fetchSizes());
   }
 
-  @Test
-  @UseDataProvider("scenarios")
+  @ParameterizedTest
+  @MethodSource("scenarios")
   public void should_return_existing_page(String fixtureSpec, int fetchSize) {
     OffsetPagerTestFixture fixture = new OffsetPagerTestFixture(fixtureSpec);
     OffsetPager pager = new OffsetPager(fixture.getPageSize());

@@ -19,16 +19,13 @@ package com.datastax.oss.driver.internal.core.type;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.type.DataTypes;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PrimitiveTypeTest {
 
   @Test
@@ -56,8 +53,8 @@ public class PrimitiveTypeTest {
     assertThat(DataTypes.DURATION.getProtocolCode()).isEqualTo(ProtocolConstants.DataType.DURATION);
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_format_as_cql(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -87,8 +84,8 @@ public class PrimitiveTypeTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_format_as_string(Locale locale) {
     Locale def = Locale.getDefault();
     try {

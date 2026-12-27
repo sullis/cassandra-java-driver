@@ -25,10 +25,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.config.DseDriverOption;
 import com.datastax.dse.driver.api.core.graph.GraphStatement;
@@ -44,23 +43,20 @@ import com.datastax.oss.driver.internal.core.ProtocolVersionRegistry;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.MetadataManager;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class GraphSupportCheckerTest {
 
-  @UseDataProvider("graphPagingEnabledAndDseVersions")
-  @Test
+  @MethodSource("graphPagingEnabledAndDseVersions")
+  @ParameterizedTest
   public void should_check_if_paging_is_supported(
       boolean protocolWithPagingSupport,
       PagingEnabledOptions statementGraphPagingEnabled,
@@ -112,7 +108,6 @@ public class GraphSupportCheckerTest {
     assertThat(pagingEnabled).isEqualTo(true);
   }
 
-  @DataProvider()
   public static Object[][] graphPagingEnabledAndDseVersions() {
     List<Version> listWithGraphPagingNode = Collections.singletonList(Version.parse("6.8.0"));
     List<Version> listWithoutGraphPagingNode = Collections.singletonList(Version.parse("6.7.0"));
@@ -183,8 +178,8 @@ public class GraphSupportCheckerTest {
     when(graphStatement.getExecutionProfile()).thenReturn(driverExecutionProfile);
   }
 
-  @Test
-  @UseDataProvider("dseVersionsAndGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("dseVersionsAndGraphProtocols")
   public void should_determine_default_graph_protocol_from_dse_version(
       Version[] dseVersions, GraphProtocol expectedProtocol) {
     // mock up the metadata for the context
@@ -195,8 +190,8 @@ public class GraphSupportCheckerTest {
     assertThat(graphProtocol).isEqualTo(expectedProtocol);
   }
 
-  @Test
-  @UseDataProvider("dseVersionsAndGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("dseVersionsAndGraphProtocols")
   public void should_determine_default_graph_protocol_from_dse_version_with_null_versions(
       Version[] dseVersions, GraphProtocol expectedProtocol) {
     // mock up the metadata for the context
@@ -207,7 +202,6 @@ public class GraphSupportCheckerTest {
     assertThat(graphProtocol).isEqualTo(expectedProtocol);
   }
 
-  @DataProvider
   public static Object[][] dseVersionsAndGraphProtocols() {
     return new Object[][] {
       {new Version[] {Version.parse("5.0.3")}, GraphProtocol.GRAPHSON_2_0},
@@ -237,8 +231,8 @@ public class GraphSupportCheckerTest {
     };
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_pickup_graph_protocol_from_statement(GraphProtocol graphProtocol) {
     GraphStatement graphStatement = mock(GraphStatement.class);
     DriverExecutionProfile executionProfile = mock(DriverExecutionProfile.class);
@@ -250,11 +244,11 @@ public class GraphSupportCheckerTest {
                 graphStatement, executionProfile, mock(InternalDriverContext.class));
 
     assertThat(inferredProtocol).isEqualTo(graphProtocol);
-    verifyZeroInteractions(executionProfile);
+    verifyNoMoreInteractions(executionProfile);
   }
 
-  @Test
-  @UseDataProvider("graphProtocolStringsAndDseVersions")
+  @ParameterizedTest
+  @MethodSource("graphProtocolStringsAndDseVersions")
   public void should_pickup_graph_protocol_and_parse_from_string_config(
       String stringConfig, Version dseVersion) {
     GraphStatement graphStatement = mock(GraphStatement.class);
@@ -270,7 +264,6 @@ public class GraphSupportCheckerTest {
     assertThat(inferredProtocol.toInternalCode()).isEqualTo(stringConfig);
   }
 
-  @DataProvider
   public static Object[][] graphProtocolStringsAndDseVersions() {
     // putting manual strings here to be sure to be notified if a value in
     // GraphProtocol ever changes
@@ -284,8 +277,8 @@ public class GraphSupportCheckerTest {
     };
   }
 
-  @Test
-  @UseDataProvider("dseVersions6")
+  @ParameterizedTest
+  @MethodSource("dseVersions6")
   public void should_use_correct_default_protocol_when_parsing(Version dseVersion) {
     GraphStatement graphStatement = mock(GraphStatement.class);
     DriverExecutionProfile executionProfile = mock(DriverExecutionProfile.class);
@@ -302,7 +295,6 @@ public class GraphSupportCheckerTest {
                 : GraphProtocol.GRAPH_BINARY_1_0);
   }
 
-  @DataProvider
   public static Object[][] dseVersions6() {
     return new Object[][] {{Version.parse("6.7.0")}, {Version.parse("6.8.0")}};
   }

@@ -32,7 +32,7 @@ import com.datastax.oss.driver.internal.core.type.UserDefinedTypeBuilder;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.io.UnsupportedEncodingException;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DefaultUdtValueTest extends AccessibleByIdTestBase<UdtValue> {
 

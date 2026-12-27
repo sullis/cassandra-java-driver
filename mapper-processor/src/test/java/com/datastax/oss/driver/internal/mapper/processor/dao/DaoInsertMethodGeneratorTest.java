@@ -22,24 +22,19 @@ import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.TypeName;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoInsertMethodGeneratorTest extends DaoMethodGeneratorTest {
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(String expectedError, MethodSpec method) {
     super.should_fail_with_expected_error(expectedError, method);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     return new Object[][] {
       {
@@ -71,14 +66,13 @@ public class DaoInsertMethodGeneratorTest extends DaoMethodGeneratorTest {
     };
   }
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("warningSignatures")
+  @MethodSource("warningSignatures")
   public void should_succeed_with_expected_warning(String expectedWarning, MethodSpec method) {
     super.should_succeed_with_expected_warning(expectedWarning, method);
   }
 
-  @DataProvider
   public static Object[][] warningSignatures() {
     return new Object[][] {
       {

@@ -25,9 +25,8 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.example.guava.api.GuavaSession;
 import com.datastax.oss.driver.example.guava.api.GuavaSessionUtils;
 import com.datastax.oss.driver.example.guava.internal.DefaultGuavaSession;
@@ -38,12 +37,11 @@ import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.google.common.collect.Iterables;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.Uninterruptibles;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * A suite of tests for exercising registration of custom {@link
@@ -63,30 +61,32 @@ import org.junit.rules.TestRule;
  * <p>{@link KeyRequestProcessor} is also registered for handling {@link KeyRequest}s which
  * simplifies a certain query down to 1 parameter.
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class RequestProcessorIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   public static final String KEY = "test";
 
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
     // table with clustering key where v1 == v0 * 2.
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.builder(
                     "CREATE TABLE IF NOT EXISTS test (k text, v0 int, v1 int, PRIMARY KEY(k, v0))")
-                .setExecutionProfile(SESSION_RULE.slowProfile())
+                .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                 .build());
     for (int i = 0; i < 100; i++) {
-      SESSION_RULE
+      SESSION_EXTENSION
           .session()
           .execute(
               SimpleStatement.builder("INSERT INTO test (k, v0, v1) VALUES (?, ?, ?)")
@@ -97,14 +97,14 @@ public class RequestProcessorIT {
 
   private GuavaSession newSession(CqlIdentifier keyspace) {
     return GuavaSessionUtils.builder()
-        .addContactEndPoints(CCM_RULE.getContactPoints())
+        .addContactEndPoints(CCM_EXTENSION.getContactPoints())
         .withKeyspace(keyspace)
         .build();
   }
 
   @Test
   public void should_use_custom_request_processor_for_prepareAsync() throws Exception {
-    try (GuavaSession session = newSession(SESSION_RULE.keyspace())) {
+    try (GuavaSession session = newSession(SESSION_EXTENSION.keyspace())) {
       ListenableFuture<PreparedStatement> preparedFuture =
           session.prepareAsync("select * from test");
 
@@ -123,7 +123,7 @@ public class RequestProcessorIT {
   @Test
   public void should_use_custom_request_processor_for_handling_special_request_type()
       throws Exception {
-    try (GuavaSession session = newSession(SESSION_RULE.keyspace())) {
+    try (GuavaSession session = newSession(SESSION_EXTENSION.keyspace())) {
       // RequestProcessor executes "select v from test where k = <KEY>" and returns v as Integer.
       int v1 = session.execute(new KeyRequest(5), KeyRequestProcessor.INT_TYPE);
       assertThat(v1).isEqualTo(10); // v1 = v0 * 2
@@ -136,7 +136,7 @@ public class RequestProcessorIT {
 
   @Test
   public void should_use_custom_request_processor_for_executeAsync() throws Exception {
-    try (GuavaSession session = newSession(SESSION_RULE.keyspace())) {
+    try (GuavaSession session = newSession(SESSION_EXTENSION.keyspace())) {
       ListenableFuture<AsyncResultSet> future = session.executeAsync("select * from test");
       AsyncResultSet result = Uninterruptibles.getUninterruptibly(future);
       assertThat(Iterables.size(result.currentPage())).isEqualTo(100);
@@ -152,7 +152,7 @@ public class RequestProcessorIT {
     Throwable t =
         catchThrowable(
             () ->
-                SESSION_RULE
+                SESSION_EXTENSION
                     .session()
                     .execute(
                         SimpleStatement.newInstance("select * from test"), GuavaSession.ASYNC));

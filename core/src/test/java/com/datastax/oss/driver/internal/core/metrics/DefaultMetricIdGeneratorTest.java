@@ -28,16 +28,12 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class DefaultMetricIdGeneratorTest {
 
   @Mock private InternalDriverContext context;
@@ -50,7 +46,7 @@ public class DefaultMetricIdGeneratorTest {
 
   @Mock private EndPoint endpoint;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     MockitoAnnotations.initMocks(this);
     given(context.getConfig()).willReturn(config);
@@ -60,8 +56,8 @@ public class DefaultMetricIdGeneratorTest {
     given(endpoint.asMetricPrefix()).willReturn("10_1_2_3:9042");
   }
 
-  @Test
-  @UseDataProvider("sessionMetrics")
+  @ParameterizedTest
+  @MethodSource("sessionMetrics")
   public void should_generate_session_metric(String prefix, String expectedName) {
     // given
     given(profile.getString(DefaultDriverOption.METRICS_ID_GENERATOR_PREFIX, ""))
@@ -74,8 +70,8 @@ public class DefaultMetricIdGeneratorTest {
     assertThat(id.getTags()).isEmpty();
   }
 
-  @Test
-  @UseDataProvider("nodeMetrics")
+  @ParameterizedTest
+  @MethodSource("nodeMetrics")
   public void should_generate_node_metric(String prefix, String expectedName) {
     // given
     given(profile.getString(DefaultDriverOption.METRICS_ID_GENERATOR_PREFIX, ""))
@@ -88,7 +84,6 @@ public class DefaultMetricIdGeneratorTest {
     assertThat(id.getTags()).isEmpty();
   }
 
-  @DataProvider
   public static Object[][] sessionMetrics() {
     String suffix = DefaultSessionMetric.CONNECTED_NODES.getPath();
     return new Object[][] {
@@ -98,7 +93,6 @@ public class DefaultMetricIdGeneratorTest {
     };
   }
 
-  @DataProvider
   public static Object[][] nodeMetrics() {
     String suffix = DefaultNodeMetric.CQL_MESSAGES.getPath();
     return new Object[][] {

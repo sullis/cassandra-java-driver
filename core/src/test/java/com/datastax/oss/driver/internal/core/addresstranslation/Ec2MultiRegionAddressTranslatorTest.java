@@ -30,7 +30,7 @@ import java.net.InetSocketAddress;
 import javax.naming.NamingException;
 import javax.naming.directory.BasicAttributes;
 import javax.naming.directory.InitialDirContext;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class Ec2MultiRegionAddressTranslatorTest {
 

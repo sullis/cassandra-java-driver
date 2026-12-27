@@ -27,7 +27,7 @@ import com.datastax.oss.driver.internal.core.TestResponses;
 import com.datastax.oss.driver.internal.core.metrics.NoopNodeMetricUpdater;
 import com.datastax.oss.protocol.internal.response.Ready;
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ChannelFactoryClusterNameTest extends ChannelFactoryTestBase {
 

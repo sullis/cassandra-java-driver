@@ -32,8 +32,7 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.metadata.TokenMap;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.protocol.internal.request.Query;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -43,8 +42,6 @@ import com.datastax.oss.simulacron.common.stubbing.PrimeDsl.RowBuilder;
 import com.datastax.oss.simulacron.server.BoundCluster;
 import com.datastax.oss.simulacron.server.BoundNode;
 import com.datastax.oss.simulacron.server.BoundTopic;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.time.Duration;
@@ -54,39 +51,41 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-@Category(ParallelizableTests.class)
-@RunWith(DataProviderRunner.class)
+@Tag("ParallelizableTests")
 public class AllLoadBalancingPoliciesSimulacronIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(5, 5, 5));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(5, 5, 5));
 
-  @Before
+  @BeforeEach
   public void reset() {
-    SIMULACRON_RULE.cluster().start();
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION.cluster().start();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             PrimeDsl.when("SELECT * FROM system_schema.keyspaces")
                 .then(new RowBuilder().columnTypes(KEYSPACE_COLUMNS).row(KEYSPACE_ROW).build()));
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1",
-    "DefaultLoadBalancingPolicy,dc1",
-    "DcInferringLoadBalancingPolicy,dc1",
-    "DcInferringLoadBalancingPolicy,null",
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1",
+        "DefaultLoadBalancingPolicy,dc1",
+        "DcInferringLoadBalancingPolicy,dc1",
+        "DcInferringLoadBalancingPolicy,null",
+      },
+      nullValues = "null")
   public void should_round_robin_within_local_dc_when_dc_aware_but_not_token_aware(
       String lbp, String dc) {
 
@@ -109,29 +108,31 @@ public class AllLoadBalancingPoliciesSimulacronIT {
     }
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1,ONE",
-    "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "BasicLoadBalancingPolicy,dc1,TWO",
-    "BasicLoadBalancingPolicy,dc1,QUORUM",
-    "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DefaultLoadBalancingPolicy,dc1,ONE",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DefaultLoadBalancingPolicy,dc1,TWO",
-    "DefaultLoadBalancingPolicy,dc1,QUORUM",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,dc1,ONE",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,dc1,TWO",
-    "DcInferringLoadBalancingPolicy,dc1,QUORUM",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,null,ONE",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,null,TWO",
-    "DcInferringLoadBalancingPolicy,null,QUORUM",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1,ONE",
+        "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "BasicLoadBalancingPolicy,dc1,TWO",
+        "BasicLoadBalancingPolicy,dc1,QUORUM",
+        "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DefaultLoadBalancingPolicy,dc1,ONE",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DefaultLoadBalancingPolicy,dc1,TWO",
+        "DefaultLoadBalancingPolicy,dc1,QUORUM",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,dc1,ONE",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,dc1,TWO",
+        "DcInferringLoadBalancingPolicy,dc1,QUORUM",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,null,ONE",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,null,TWO",
+        "DcInferringLoadBalancingPolicy,null,QUORUM",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
+      },
+      nullValues = "null")
   public void should_use_local_replicas_when_dc_aware_and_token_aware_and_enough_local_replicas_up(
       String lbp, String dc, DefaultConsistencyLevel cl) {
 
@@ -184,29 +185,31 @@ public class AllLoadBalancingPoliciesSimulacronIT {
     }
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1,ONE",
-    "BasicLoadBalancingPolicy,dc1,TWO",
-    "BasicLoadBalancingPolicy,dc1,THREE",
-    "BasicLoadBalancingPolicy,dc1,QUORUM",
-    "BasicLoadBalancingPolicy,dc1,ANY",
-    "DefaultLoadBalancingPolicy,dc1,ONE",
-    "DefaultLoadBalancingPolicy,dc1,TWO",
-    "DefaultLoadBalancingPolicy,dc1,THREE",
-    "DefaultLoadBalancingPolicy,dc1,QUORUM",
-    "DefaultLoadBalancingPolicy,dc1,ANY",
-    "DcInferringLoadBalancingPolicy,dc1,ONE",
-    "DcInferringLoadBalancingPolicy,dc1,TWO",
-    "DcInferringLoadBalancingPolicy,dc1,THREE",
-    "DcInferringLoadBalancingPolicy,dc1,QUORUM",
-    "DcInferringLoadBalancingPolicy,dc1,ANY",
-    "DcInferringLoadBalancingPolicy,null,ONE",
-    "DcInferringLoadBalancingPolicy,null,TWO",
-    "DcInferringLoadBalancingPolicy,null,THREE",
-    "DcInferringLoadBalancingPolicy,null,QUORUM",
-    "DcInferringLoadBalancingPolicy,null,ANY",
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1,ONE",
+        "BasicLoadBalancingPolicy,dc1,TWO",
+        "BasicLoadBalancingPolicy,dc1,THREE",
+        "BasicLoadBalancingPolicy,dc1,QUORUM",
+        "BasicLoadBalancingPolicy,dc1,ANY",
+        "DefaultLoadBalancingPolicy,dc1,ONE",
+        "DefaultLoadBalancingPolicy,dc1,TWO",
+        "DefaultLoadBalancingPolicy,dc1,THREE",
+        "DefaultLoadBalancingPolicy,dc1,QUORUM",
+        "DefaultLoadBalancingPolicy,dc1,ANY",
+        "DcInferringLoadBalancingPolicy,dc1,ONE",
+        "DcInferringLoadBalancingPolicy,dc1,TWO",
+        "DcInferringLoadBalancingPolicy,dc1,THREE",
+        "DcInferringLoadBalancingPolicy,dc1,QUORUM",
+        "DcInferringLoadBalancingPolicy,dc1,ANY",
+        "DcInferringLoadBalancingPolicy,null,ONE",
+        "DcInferringLoadBalancingPolicy,null,TWO",
+        "DcInferringLoadBalancingPolicy,null,THREE",
+        "DcInferringLoadBalancingPolicy,null,QUORUM",
+        "DcInferringLoadBalancingPolicy,null,ANY",
+      },
+      nullValues = "null")
   public void should_use_remote_nodes_when_no_up_nodes_in_local_dc_for_non_local_cl(
       String lbp, String dc, DefaultConsistencyLevel cl) {
 
@@ -230,21 +233,23 @@ public class AllLoadBalancingPoliciesSimulacronIT {
     }
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "BasicLoadBalancingPolicy,dc1,LOCAL_SERIAL",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_SERIAL",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_SERIAL",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_SERIAL",
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "BasicLoadBalancingPolicy,dc1,LOCAL_SERIAL",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_SERIAL",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_SERIAL",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_SERIAL",
+      },
+      nullValues = "null")
   public void should_not_use_remote_nodes_when_using_local_cl(
       String lbp, String dc, DefaultConsistencyLevel cl) {
 
@@ -275,17 +280,19 @@ public class AllLoadBalancingPoliciesSimulacronIT {
     }
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
-    "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "BasicLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DefaultLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,dc1,LOCAL_QUORUM",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_ONE",
+        "DcInferringLoadBalancingPolicy,null,LOCAL_QUORUM",
+      },
+      nullValues = "null")
   public void should_use_remote_nodes_when_using_local_cl_if_allowed(
       String lbp, String dc, DefaultConsistencyLevel cl) {
 
@@ -309,13 +316,15 @@ public class AllLoadBalancingPoliciesSimulacronIT {
     }
   }
 
-  @Test
-  @DataProvider({
-    "BasicLoadBalancingPolicy,dc1",
-    "DefaultLoadBalancingPolicy,dc1",
-    "DcInferringLoadBalancingPolicy,dc1",
-    "DcInferringLoadBalancingPolicy,null"
-  })
+  @ParameterizedTest
+  @CsvSource(
+      value = {
+        "BasicLoadBalancingPolicy,dc1",
+        "DefaultLoadBalancingPolicy,dc1",
+        "DcInferringLoadBalancingPolicy,dc1",
+        "DcInferringLoadBalancingPolicy,null"
+      },
+      nullValues = "null")
   public void should_not_use_excluded_dc_using_node_filter(String lbp, String dc) {
 
     // given: remotes allowed even for local CLs, but node filter excluding dc2
@@ -337,7 +346,7 @@ public class AllLoadBalancingPoliciesSimulacronIT {
       // given: local DC is down
       stopLocalDc(session);
 
-      SIMULACRON_RULE.cluster().clearLogs();
+      SIMULACRON_EXTENSION.cluster().clearLogs();
 
       // when: A query is made and all nodes in the local dc are down.
       for (int i = 0; i < 50; i++) {
@@ -411,11 +420,11 @@ public class AllLoadBalancingPoliciesSimulacronIT {
                 DefaultDriverOption.LOAD_BALANCING_DC_FAILOVER_ALLOW_FOR_LOCAL_CONSISTENCY_LEVELS,
                 allowLocalCl)
             .build();
-    return SessionUtils.newSession(SIMULACRON_RULE, null, null, null, nodeFilter, loader);
+    return SessionUtils.newSession(SIMULACRON_EXTENSION, null, null, null, nodeFilter, loader);
   }
 
   private BoundNode findNode(Node node) {
-    BoundCluster simulacron = SIMULACRON_RULE.cluster();
+    BoundCluster simulacron = SIMULACRON_EXTENSION.cluster();
     SocketAddress toFind = node.getEndPoint().resolve();
     for (BoundNode boundNode : simulacron.getNodes()) {
       if (boundNode.getAddress().equals(toFind)) {
@@ -426,7 +435,7 @@ public class AllLoadBalancingPoliciesSimulacronIT {
   }
 
   private void stopLocalDc(CqlSession session) {
-    SIMULACRON_RULE.cluster().dc(0).stop();
+    SIMULACRON_EXTENSION.cluster().dc(0).stop();
     awaitDown(nodesInDc(session, "dc1"));
   }
 
@@ -450,11 +459,11 @@ public class AllLoadBalancingPoliciesSimulacronIT {
   }
 
   private Stream<QueryLog> queries(int dc, int node) {
-    return queries(SIMULACRON_RULE.cluster().dc(dc).node(node));
+    return queries(SIMULACRON_EXTENSION.cluster().dc(dc).node(node));
   }
 
   private Stream<QueryLog> queries(int dc) {
-    return queries(SIMULACRON_RULE.cluster().dc(dc));
+    return queries(SIMULACRON_EXTENSION.cluster().dc(dc));
   }
 
   private Stream<QueryLog> queries(BoundTopic<?, ?> topic) {

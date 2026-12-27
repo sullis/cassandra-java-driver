@@ -36,59 +36,60 @@ import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class UpdateIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
   private static InventoryMapper inventoryMapper;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     SchemaChangeSynchronizer.withLock(
         () -> {
-          for (String query : createStatements(CCM_RULE)) {
+          for (String query : createStatements(CCM_EXTENSION)) {
             session.execute(
                 SimpleStatement.builder(query)
-                    .setExecutionProfile(SESSION_RULE.slowProfile())
+                    .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                     .build());
           }
           session.execute(
               SimpleStatement.newInstance("CREATE TABLE only_p_k(id uuid PRIMARY KEY)")
-                  .setExecutionProfile(SESSION_RULE.slowProfile()));
+                  .setExecutionProfile(SESSION_EXTENSION.slowProfile()));
         });
 
     inventoryMapper = new UpdateIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void clearProductData() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE product")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
   }
 
@@ -159,7 +160,7 @@ public class UpdateIT extends InventoryITBase {
     long timestamp = 1234;
     dao.updateWithBoundTimestamp(FLAMETHROWER, timestamp);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -178,7 +179,7 @@ public class UpdateIT extends InventoryITBase {
 
     dao.updateWithTimestampLiteral(FLAMETHROWER);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -198,7 +199,7 @@ public class UpdateIT extends InventoryITBase {
     int ttl = 100_000;
     dao.updateWithBoundTtl(FLAMETHROWER, ttl);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -216,7 +217,7 @@ public class UpdateIT extends InventoryITBase {
 
     dao.updateWithTtlLiteral(FLAMETHROWER);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -236,7 +237,7 @@ public class UpdateIT extends InventoryITBase {
     CompletableFutures.getUninterruptibly(
         dao.updateAsyncWithBoundTimestamp(FLAMETHROWER, timestamp));
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -267,7 +268,10 @@ public class UpdateIT extends InventoryITBase {
     Product otherProduct =
         new Product(FLAMETHROWER.getId(), "Other description", new Dimensions(1, 1, 1));
     assertThat(
-            SESSION_RULE.session().execute(dao.updateIfExistsStatement(otherProduct)).wasApplied())
+            SESSION_EXTENSION
+                .session()
+                .execute(dao.updateIfExistsStatement(otherProduct))
+                .wasApplied())
         .isEqualTo(true);
   }
 
@@ -287,7 +291,10 @@ public class UpdateIT extends InventoryITBase {
     Product otherProduct =
         new Product(FLAMETHROWER.getId(), "Other description", new Dimensions(1, 1, 1));
     assertThat(
-            SESSION_RULE.session().execute(dao.updateIfExistsStatement(otherProduct)).wasApplied())
+            SESSION_EXTENSION
+                .session()
+                .execute(dao.updateIfExistsStatement(otherProduct))
+                .wasApplied())
         .isEqualTo(false);
   }
 
@@ -318,7 +325,7 @@ public class UpdateIT extends InventoryITBase {
 
   @Test
   public void should_throw_when_try_to_use_dao_with_update_only_pk() {
-    assertThatThrownBy(() -> inventoryMapper.onlyPkDao(SESSION_RULE.keyspace()))
+    assertThatThrownBy(() -> inventoryMapper.onlyPkDao(SESSION_EXTENSION.keyspace()))
         .isInstanceOf(MapperException.class)
         .hasMessageContaining("Entity OnlyPK does not have any non PK columns.");
   }
@@ -362,10 +369,10 @@ public class UpdateIT extends InventoryITBase {
   @Test
   public void should_update_entity_without_pk_placeholders_matching_custom_where_in_clause() {
     // given
-    ProductWithoutIdDao dao = inventoryMapper.productWithoutIdDao(SESSION_RULE.keyspace());
+    ProductWithoutIdDao dao = inventoryMapper.productWithoutIdDao(SESSION_EXTENSION.keyspace());
     UUID idOne = UUID.randomUUID();
     UUID idTwo = UUID.randomUUID();
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.newInstance(
@@ -373,7 +380,7 @@ public class UpdateIT extends InventoryITBase {
                 idOne,
                 1,
                 "a"));
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.newInstance(

@@ -35,49 +35,52 @@ import com.datastax.oss.driver.api.mapper.annotations.Insert;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "3.6",
     description = "Uses PER PARTITION LIMIT")
 public class SelectOtherClausesIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static SimpleDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     for (String query :
         ImmutableList.of("CREATE TABLE simple (k int, cc int, v int, PRIMARY KEY (k, cc))")) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     TestMapper mapper = TestMapper.builder(session).build();
-    dao = mapper.simpleDao(SESSION_RULE.keyspace());
+    dao = mapper.simpleDao(SESSION_EXTENSION.keyspace());
 
     for (int k = 0; k < 2; k++) {
       for (int cc = 0; cc < 10; cc++) {

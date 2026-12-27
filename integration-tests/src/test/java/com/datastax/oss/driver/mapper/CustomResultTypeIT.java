@@ -35,42 +35,44 @@ import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.util.concurrent.ListenableFuture;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class CustomResultTypeIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
-    for (String query : createStatements(CCM_RULE)) {
+    for (String query : createStatements(CCM_EXTENSION)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
-    InventoryMapper mapper = InventoryMapper.builder(SESSION_RULE.session()).build();
-    dao = mapper.productDao(SESSION_RULE.keyspace());
+    InventoryMapper mapper = InventoryMapper.builder(SESSION_EXTENSION.session()).build();
+    dao = mapper.productDao(SESSION_EXTENSION.keyspace());
   }
 
   @Test
@@ -80,7 +82,7 @@ public class CustomResultTypeIT extends InventoryITBase {
     ListenableFuture<Void> insertFuture = dao.insert(FLAMETHROWER);
     insertFuture.get();
 
-    Row row = SESSION_RULE.session().execute("SELECT id FROM product").one();
+    Row row = SESSION_EXTENSION.session().execute("SELECT id FROM product").one();
     UUID insertedId = row.getUuid(0);
     assertThat(insertedId).isEqualTo(FLAMETHROWER.getId());
   }

@@ -20,12 +20,12 @@ package com.datastax.oss.driver.api.testinfra.requirement;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.testinfra.CassandraRequirement;
 import com.datastax.oss.driver.api.testinfra.DseRequirement;
+import java.lang.reflect.AnnotatedElement;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.junit.runner.Description;
+import org.junit.platform.commons.support.AnnotationSupport;
 
 /**
  * Used to unify the requirements specified by
@@ -97,31 +97,22 @@ public class VersionRequirement {
         BackendType.DSE, requirement.min(), requirement.max(), requirement.description());
   }
 
-  public static Collection<VersionRequirement> fromAnnotations(Description description) {
-    // collect all requirement annotation types
-    CassandraRequirement cassandraRequirement =
-        description.getAnnotation(CassandraRequirement.class);
-    DseRequirement dseRequirement = description.getAnnotation(DseRequirement.class);
-    // matches methods/classes with one @BackendRequirement annotation
-    BackendRequirement backendRequirement = description.getAnnotation(BackendRequirement.class);
-    // matches methods/classes with two or more @BackendRequirement annotations
-    BackendRequirements backendRequirements = description.getAnnotation(BackendRequirements.class);
-
-    // build list of required versions
+  /**
+   * Collects the requirements declared on a test class or method with {@link BackendRequirement},
+   * {@link CassandraRequirement} or {@link DseRequirement}.
+   *
+   * <p>Annotations are looked up with JUnit's {@link AnnotationSupport}, so inherited annotations
+   * and annotations on composed (meta-)annotations are taken into account.
+   */
+  public static Collection<VersionRequirement> fromAnnotations(AnnotatedElement element) {
     Collection<VersionRequirement> requirements = new ArrayList<>();
-    if (cassandraRequirement != null) {
-      requirements.add(VersionRequirement.fromCassandraRequirement(cassandraRequirement));
-    }
-    if (dseRequirement != null) {
-      requirements.add(VersionRequirement.fromDseRequirement(dseRequirement));
-    }
-    if (backendRequirement != null) {
-      requirements.add(VersionRequirement.fromBackendRequirement(backendRequirement));
-    }
-    if (backendRequirements != null) {
-      Arrays.stream(backendRequirements.value())
-          .forEach(r -> requirements.add(VersionRequirement.fromBackendRequirement(r)));
-    }
+    AnnotationSupport.findAnnotation(element, CassandraRequirement.class)
+        .ifPresent(r -> requirements.add(VersionRequirement.fromCassandraRequirement(r)));
+    AnnotationSupport.findAnnotation(element, DseRequirement.class)
+        .ifPresent(r -> requirements.add(VersionRequirement.fromDseRequirement(r)));
+    // handles both a single @BackendRequirement and its @BackendRequirements container
+    AnnotationSupport.findRepeatableAnnotations(element, BackendRequirement.class)
+        .forEach(r -> requirements.add(VersionRequirement.fromBackendRequirement(r)));
     return requirements;
   }
 

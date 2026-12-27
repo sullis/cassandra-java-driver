@@ -24,42 +24,40 @@ import com.datastax.dse.driver.api.core.graph.CoreGraphDataTypeITBase;
 import com.datastax.dse.driver.api.core.graph.FluentGraphStatement;
 import com.datastax.dse.driver.api.core.graph.GraphTestSupport;
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Map;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "6.8.0",
     description = "DSE 6.8.0 required for Core graph support")
-@RunWith(DataProviderRunner.class)
 public class CoreGraphDataTypeFluentIT extends CoreGraphDataTypeITBase {
 
-  private static final CustomCcmRule CCM_RULE = GraphTestSupport.CCM_BUILDER_WITH_GRAPH.build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      GraphTestSupport.CCM_BUILDER_WITH_GRAPH.build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      GraphTestSupport.getCoreGraphSessionBuilder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      GraphTestSupport.getCoreGraphSessionBuilder(CCM_EXTENSION).build();
 
   @Override
   protected CqlSession session() {
-    return SESSION_RULE.session();
+    return SESSION_EXTENSION.session();
   }
 
   @Override
   protected String graphName() {
-    return SESSION_RULE.getGraphName();
+    return SESSION_EXTENSION.getGraphName();
   }
 
   @Override

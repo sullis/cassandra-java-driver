@@ -35,37 +35,38 @@ import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.Transient;
 import com.datastax.oss.driver.api.mapper.annotations.TransientProperties;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class TransientIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static TestMapper mapper;
 
   private static final AtomicInteger keyProvider = new AtomicInteger(0);
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     session.execute(
         SimpleStatement.builder("CREATE TABLE entity(id int primary key, v int)")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     mapper = new TransientIT_TestMapperBuilder(session).build();
@@ -75,7 +76,7 @@ public class TransientIT {
   public void should_ignore_field_with_transient_annotated_field() {
     EntityWithTransientAnnotatedFieldDao dao =
         mapper.entityWithTransientAnnotatedFieldDao(
-            SESSION_RULE.keyspace(), CqlIdentifier.fromCql("entity"));
+            SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("entity"));
 
     int key = keyProvider.incrementAndGet();
     EntityWithTransientAnnotatedField entity = new EntityWithTransientAnnotatedField(key, 1, 7);
@@ -92,7 +93,7 @@ public class TransientIT {
   public void should_ignore_field_with_transient_annotated_getter() {
     EntityWithTransientAnnotatedGetterDao dao =
         mapper.entityWithTransientAnnotatedGetterDao(
-            SESSION_RULE.keyspace(), CqlIdentifier.fromCql("entity"));
+            SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("entity"));
 
     int key = keyProvider.incrementAndGet();
     EntityWithTransientAnnotatedGetter entity = new EntityWithTransientAnnotatedGetter(key, 1, 7);
@@ -109,7 +110,7 @@ public class TransientIT {
   public void should_ignore_field_with_transient_keyword() {
     EntityWithTransientKeywordDao dao =
         mapper.entityWithTransientKeywordDao(
-            SESSION_RULE.keyspace(), CqlIdentifier.fromCql("entity"));
+            SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("entity"));
 
     int key = keyProvider.incrementAndGet();
     EntityWithTransientKeyword entity = new EntityWithTransientKeyword(key, 1, 7);
@@ -126,7 +127,7 @@ public class TransientIT {
   public void should_ignore_properties_included_in_transient_properties_keyword() {
     EntityWithTransientPropertiesAnnotationDao dao =
         mapper.entityWithTransientPropertiesAnnotation(
-            SESSION_RULE.keyspace(), CqlIdentifier.fromCql("entity"));
+            SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("entity"));
 
     int key = keyProvider.incrementAndGet();
     EntityWithTransientPropertiesAnnotation entity =

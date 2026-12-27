@@ -20,18 +20,26 @@ package com.datastax.oss.driver.api.testinfra.ccm;
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.Version;
-import com.datastax.oss.driver.api.testinfra.CassandraResourceRule;
-import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirementRule;
+import com.datastax.oss.driver.api.testinfra.CassandraResourceExtension;
+import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirementExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import org.junit.AssumptionViolatedException;
-import org.junit.runner.Description;
-import org.junit.runners.model.Statement;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
+import org.junit.jupiter.api.extension.ExecutionCondition;
+import org.junit.jupiter.api.extension.ExtensionContext;
 
-public abstract class BaseCcmRule extends CassandraResourceRule {
+/**
+ * Base class for the JUnit Jupiter extensions that manage a CCM cluster.
+ *
+ * <p>Test classes and methods whose {@link
+ * com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement} annotations are not met by
+ * the configured backend are skipped, without starting the cluster.
+ */
+public abstract class BaseCcmExtension extends CassandraResourceExtension
+    implements ExecutionCondition {
 
   protected final CcmBridge ccmBridge;
 
-  BaseCcmRule(CcmBridge ccmBridge) {
+  protected BaseCcmExtension(CcmBridge ccmBridge) {
     this.ccmBridge = ccmBridge;
     Runtime.getRuntime()
         .addShutdownHook(
@@ -57,19 +65,12 @@ public abstract class BaseCcmRule extends CassandraResourceRule {
   }
 
   @Override
-  public Statement apply(Statement base, Description description) {
-    if (BackendRequirementRule.meetsDescriptionRequirements(description)) {
-      return super.apply(base, description);
-    } else {
-      // requirements not met, throw reasoning assumption to skip test
-      return new Statement() {
-        @Override
-        public void evaluate() {
-          throw new AssumptionViolatedException(
-              BackendRequirementRule.buildReasonString(description));
-        }
-      };
-    }
+  public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+    return BackendRequirementExtension.evaluate(context);
+  }
+
+  public CcmBridge getCcmBridge() {
+    return ccmBridge;
   }
 
   public BackendType getDistribution() {

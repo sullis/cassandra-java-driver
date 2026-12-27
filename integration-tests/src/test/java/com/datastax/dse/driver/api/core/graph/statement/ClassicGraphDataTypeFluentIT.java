@@ -24,15 +24,14 @@ import com.datastax.dse.driver.api.core.graph.GraphTestSupport;
 import com.datastax.dse.driver.api.core.graph.SampleGraphScripts;
 import com.datastax.dse.driver.api.core.graph.ScriptGraphStatement;
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -40,32 +39,34 @@ import org.junit.rules.TestRule;
     description = "DSE 5.0.3 required for fluent API support")
 public class ClassicGraphDataTypeFluentIT extends ClassicGraphDataTypeITBase {
 
-  private static final CustomCcmRule CCM_RULE = GraphTestSupport.CCM_BUILDER_WITH_GRAPH.build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      GraphTestSupport.CCM_BUILDER_WITH_GRAPH.build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      GraphTestSupport.getClassicGraphSessionBuilder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      GraphTestSupport.getClassicGraphSessionBuilder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(ScriptGraphStatement.newInstance(SampleGraphScripts.ALLOW_SCANS));
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(ScriptGraphStatement.newInstance(SampleGraphScripts.MAKE_STRICT));
   }
 
   @Override
   public CqlSession session() {
-    return SESSION_RULE.session();
+    return SESSION_EXTENSION.session();
   }
 
   @Override
   public Vertex insertVertexAndReturn(String vertexLabel, String propertyName, Object value) {
-    return SESSION_RULE
+    return SESSION_EXTENSION
         .session()
         .execute(
             FluentGraphStatement.newInstance(

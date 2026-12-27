@@ -40,10 +40,9 @@ import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.StatementAttributes;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Execute;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -57,22 +56,25 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ProfileIT {
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .startProfile("cl_one")
@@ -80,15 +82,12 @@ public class ProfileIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
   private static final Simple SAMPLE_ENTITY = new Simple(UUID.randomUUID(), "DATA");
 
   private static DriverExecutionProfile clTwoProfile;
   private MapperBuilder<SimpleMapper> mapperBuilder;
 
-  @BeforeClass
+  @BeforeAll
   public static void setupClass() {
     primeDeleteQuery();
     primeInsertQuery();
@@ -99,7 +98,7 @@ public class ProfileIT {
     // Deliberately based on the default profile, so that we can assert that a dynamically-set
     // option is correctly taken into account
     clTwoProfile =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .getContext()
             .getConfig()
@@ -107,10 +106,10 @@ public class ProfileIT {
             .withString(DefaultDriverOption.REQUEST_CONSISTENCY, "TWO");
   }
 
-  @Before
+  @BeforeEach
   public void setup() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    mapperBuilder = SimpleMapper.builder(SESSION_RULE.session());
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    mapperBuilder = SimpleMapper.builder(SESSION_EXTENSION.session());
   }
 
   @Test
@@ -154,7 +153,7 @@ public class ProfileIT {
   @Test
   public void should_override_mapper_profile() {
     DriverExecutionProfile clThreeProfile =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .getContext()
             .getConfig()
@@ -209,7 +208,7 @@ public class ProfileIT {
   }
 
   private void assertServerSideCl(ConsistencyLevel expectedCl) {
-    List<QueryLog> queryLogs = SIMULACRON_RULE.cluster().getLogs().getQueryLogs();
+    List<QueryLog> queryLogs = SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs();
     QueryLog lastLog = queryLogs.get(queryLogs.size() - 1);
     Message message = lastLog.getFrame().message;
     assertThat(message).isInstanceOf(Execute.class);
@@ -223,7 +222,7 @@ public class ProfileIT {
             ImmutableMap.of("pk", SAMPLE_ENTITY.getPk(), "data", SAMPLE_ENTITY.getData()));
     LinkedHashMap<String, String> paramTypes =
         new LinkedHashMap<>(ImmutableMap.of("pk", "uuid", "data", "ascii"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -241,7 +240,7 @@ public class ProfileIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", SAMPLE_ENTITY.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -260,7 +259,7 @@ public class ProfileIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", SAMPLE_ENTITY.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -279,7 +278,7 @@ public class ProfileIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", SAMPLE_ENTITY.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -300,7 +299,7 @@ public class ProfileIT {
             ImmutableMap.of("pk", SAMPLE_ENTITY.getPk(), "data", SAMPLE_ENTITY.getData()));
     LinkedHashMap<String, String> paramTypes =
         new LinkedHashMap<>(ImmutableMap.of("pk", "uuid", "data", "ascii"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(

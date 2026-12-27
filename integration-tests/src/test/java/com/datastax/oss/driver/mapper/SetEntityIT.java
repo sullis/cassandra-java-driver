@@ -35,39 +35,42 @@ import com.datastax.oss.driver.api.mapper.annotations.DaoKeyspace;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.SetEntity;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class SetEntityIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
   private static UserDefinedType dimensions2d;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
-    for (String query : createStatements(CCM_RULE)) {
+    for (String query : createStatements(CCM_EXTENSION)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     InventoryMapper inventoryMapper = new SetEntityIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
     dimensions2d =
         session
             .getKeyspace()
@@ -78,7 +81,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_bound_statement() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement preparedStatement =
         session.prepare("INSERT INTO product (id, description, dimensions) VALUES (?, ?, ?)");
     BoundStatement boundStatement = preparedStatement.bind();
@@ -90,7 +93,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_bound_statement_builder() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement preparedStatement =
         session.prepare("INSERT INTO product (id, description, dimensions) VALUES (?, ?, ?)");
     BoundStatementBuilder builder = preparedStatement.boundStatementBuilder();
@@ -103,7 +106,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_bound_statement_setting_null() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement preparedStatement =
         session.prepare("INSERT INTO product (id, description, dimensions) VALUES (?, ?, ?)");
     BoundStatementBuilder builder = preparedStatement.boundStatementBuilder();
@@ -118,7 +121,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_bound_statement_without_setting_null() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement preparedStatement =
         session.prepare("INSERT INTO product (id, description, dimensions) VALUES (?, ?, ?)");
     BoundStatementBuilder builder = preparedStatement.boundStatementBuilder();
@@ -134,11 +137,11 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_udt_value() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     UserDefinedType udtType =
         session
             .getMetadata()
-            .getKeyspace(SESSION_RULE.keyspace())
+            .getKeyspace(SESSION_EXTENSION.keyspace())
             .orElseThrow(AssertionError::new)
             .getUserDefinedType("dimensions")
             .orElseThrow(AssertionError::new);
@@ -154,7 +157,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_partial_statement_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product (id, description) VALUES (?, ?)");
     BoundStatement bound = dao.setLenient(FLAMETHROWER, ps.bind());
     assertThat(bound.getUuid(0)).isEqualTo(FLAMETHROWER.getId());
@@ -163,7 +166,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_set_entity_on_partial_statement_builder_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product (id, description) VALUES (?, ?)");
     BoundStatementBuilder builder = ps.boundStatementBuilder();
     dao.setLenient(FLAMETHROWER, builder);
@@ -174,7 +177,7 @@ public class SetEntityIT extends InventoryITBase {
   @Test
   @SuppressWarnings("ResultOfMethodCallIgnored")
   public void should_set_entity_on_partial_udt_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product2d (id, dimensions) VALUES (?, ?)");
     BoundStatementBuilder builder = ps.boundStatementBuilder();
     builder.setUuid(0, FLAMETHROWER.getId());
@@ -188,7 +191,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_not_set_entity_on_partial_statement_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product (id, description) VALUES (?, ?)");
     Throwable error = catchThrowable(() -> dao.set(FLAMETHROWER, ps.bind()));
     assertThat(error).hasMessage("dimensions is not a variable in this bound statement");
@@ -196,7 +199,7 @@ public class SetEntityIT extends InventoryITBase {
 
   @Test
   public void should_not_set_entity_on_partial_statement_builder_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product (id, description) VALUES (?, ?)");
     Throwable error = catchThrowable(() -> dao.set(ps.boundStatementBuilder(), FLAMETHROWER));
     assertThat(error).hasMessage("dimensions is not a variable in this bound statement");
@@ -205,7 +208,7 @@ public class SetEntityIT extends InventoryITBase {
   @Test
   @SuppressWarnings("ResultOfMethodCallIgnored")
   public void should_not_set_entity_on_partial_udt_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO product2d (id, dimensions) VALUES (?, ?)");
     BoundStatementBuilder builder = ps.boundStatementBuilder();
     builder.setUuid(0, FLAMETHROWER.getId());

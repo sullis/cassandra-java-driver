@@ -23,7 +23,7 @@ import com.datastax.oss.driver.internal.core.util.concurrent.ScheduledTaskCaptur
 import io.netty.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ScheduledTaskCapturingEventLoopTest {
 

@@ -29,8 +29,6 @@
   </root>
   <logger name="com.datastax.oss.driver" level="${ossDriverLevel:-ERROR}"/>
   <logger name="com.datastax.dse.driver" level="${dseDriverLevel:-ERROR}"/>
-  <!-- Set this logger to DEBUG to help debugging the Pax Exam framework-->
-  <logger name="org.ops4j" level="ERROR"/>
   <!-- Set this logger to DEBUG to help debugging CCM -->
   <logger name="com.datastax.oss.driver.api.testinfra.ccm.CcmBridge" level="ERROR"/>
 </configuration>

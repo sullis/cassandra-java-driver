@@ -21,6 +21,7 @@ import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.isBootstrappi
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.noRows;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.when;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -35,20 +36,19 @@ import com.datastax.oss.driver.api.core.specex.SpeculativeExecutionPolicy;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.api.testinfra.simulacron.QueryCounter;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.specex.ConstantSpeculativeExecutionPolicy;
 import com.datastax.oss.driver.internal.core.specex.NoSpeculativeExecutionPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.stubbing.PrimeDsl;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class SpeculativeExecutionIT {
 
   // Note: it looks like shorter delays cause precision issues with Netty timers
@@ -58,18 +58,18 @@ public class SpeculativeExecutionIT {
   private static final SimpleStatement QUERY = SimpleStatement.newInstance(QUERY_STRING);
 
   // Shared across all tests methods.
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
   private final QueryCounter counter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter((l) -> l.getQuery().equals(QUERY_STRING))
           .build();
 
-  @Before
+  @BeforeEach
   public void clear() {
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   @Test
@@ -191,22 +191,27 @@ public class SpeculativeExecutionIT {
     }
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_fail_if_all_executions_reach_end_of_query_plan() {
-    // Each execution gets a BOOTSTRAPPING response, but by the time it retries, the query plan will
-    // be empty.
-    for (int i = 0; i < 3; i++) {
-      primeNode(
-          i,
-          when(QUERY_STRING)
-              .then(isBootstrapping())
-              .delay((3 - i) * SPECULATIVE_DELAY, TimeUnit.MILLISECONDS));
-    }
-    try (CqlSession session = buildSession(3, SPECULATIVE_DELAY)) {
-      session.execute(QUERY);
-    } finally {
-      counter.assertNodeCounts(1, 1, 1);
-    }
+    assertThatThrownBy(
+            () -> {
+              // Each execution gets a BOOTSTRAPPING response, but by the time it retries, the query
+              // plan will
+              // be empty.
+              for (int i = 0; i < 3; i++) {
+                primeNode(
+                    i,
+                    when(QUERY_STRING)
+                        .then(isBootstrapping())
+                        .delay((3 - i) * SPECULATIVE_DELAY, TimeUnit.MILLISECONDS));
+              }
+              try (CqlSession session = buildSession(3, SPECULATIVE_DELAY)) {
+                session.execute(QUERY);
+              } finally {
+                counter.assertNodeCounts(1, 1, 1);
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
   @Test
@@ -310,7 +315,7 @@ public class SpeculativeExecutionIT {
   // Build a new Cluster instance for each test, because we need different configurations
   private CqlSession buildSession(int maxSpeculativeExecutions, long speculativeDelayMs) {
     return SessionUtils.newSession(
-        SIMULACRON_RULE,
+        SIMULACRON_EXTENSION,
         SessionUtils.configLoaderBuilder()
             .withDuration(
                 DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofMillis(SPECULATIVE_DELAY * 10))
@@ -392,7 +397,7 @@ public class SpeculativeExecutionIT {
     builder =
         builder.startProfile("profile2").withString(DefaultDriverOption.REQUEST_CONSISTENCY, "ONE");
 
-    CqlSession session = SessionUtils.newSession(SIMULACRON_RULE, builder.build());
+    CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION, builder.build());
 
     // validate profile data
     DriverContext context = session.getContext();
@@ -431,6 +436,6 @@ public class SpeculativeExecutionIT {
   }
 
   private void primeNode(int id, PrimeDsl.PrimeBuilder primeBuilder) {
-    SIMULACRON_RULE.cluster().node(id).prime(primeBuilder);
+    SIMULACRON_EXTENSION.cluster().node(id).prime(primeBuilder);
   }
 }

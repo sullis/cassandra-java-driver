@@ -43,8 +43,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -56,7 +56,7 @@ public class InFlightHandlerTest extends ChannelHandlerTestBase {
 
   @Mock private StreamIdGenerator streamIds;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

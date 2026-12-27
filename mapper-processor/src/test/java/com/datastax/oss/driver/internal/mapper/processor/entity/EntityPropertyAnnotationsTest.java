@@ -30,24 +30,19 @@ import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.TypeSpec;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.UUID;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class EntityPropertyAnnotationsTest extends MapperProcessorTest {
 
-  @Test
-  @UseDataProvider("entitiesWithWarnings")
+  @ParameterizedTest
+  @MethodSource("entitiesWithWarnings")
   public void should_succeed_with_expected_warning(String expectedWarning, TypeSpec entitySpec) {
     super.should_succeed_with_expected_warning(expectedWarning, "test", entitySpec);
   }
 
-  @DataProvider
   public static Object[][] entitiesWithWarnings() {
     return new Object[][] {
       {
@@ -101,13 +96,12 @@ public class EntityPropertyAnnotationsTest extends MapperProcessorTest {
     };
   }
 
-  @Test
-  @UseDataProvider("entitiesWithErrors")
+  @ParameterizedTest
+  @MethodSource("entitiesWithErrors")
   public void should_fail_with_expected_error(String expectedError, TypeSpec entitySpec) {
     super.should_fail_with_expected_error(expectedError, "test", entitySpec);
   }
 
-  @DataProvider
   public static Object[][] entitiesWithErrors() {
     return new Object[][] {
       {

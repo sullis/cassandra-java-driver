@@ -21,7 +21,7 @@ import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.rows;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.unavailable;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.when;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.internal.verification.VerificationModeFactory.times;
@@ -40,10 +40,9 @@ import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.NodeComparator;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.core.retry.PerProfileRetryPolicyIT.NoRetryPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.codec.ConsistencyLevel;
@@ -62,22 +61,25 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.TreeSet;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Small test to validate the application-level retry behavior explained in the manual. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ReactiveRetryIT {
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withBoolean(DefaultDriverOption.REQUEST_DEFAULT_IDEMPOTENCE, true)
@@ -91,30 +93,27 @@ public class ReactiveRetryIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
   private static final String QUERY_STRING = "select * from foo";
 
   private List<Node> nodes;
 
-  @Before
+  @BeforeEach
   public void clearPrimes() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
-  @Before
+  @BeforeEach
   public void createNodesList() {
-    nodes = new ArrayList<>(SESSION_RULE.session().getMetadata().getNodes().values());
+    nodes = new ArrayList<>(SESSION_EXTENSION.session().getMetadata().getNodes().values());
     nodes.sort(NodeComparator.INSTANCE);
   }
 
   @Test
   public void should_retry_at_application_level() {
     // Given
-    CqlSession session = spy(SESSION_RULE.session());
-    BoundCluster cluster = SIMULACRON_RULE.cluster();
+    CqlSession session = spy(SESSION_EXTENSION.session());
+    BoundCluster cluster = SIMULACRON_EXTENSION.cluster();
     cluster.node(0).prime(when(QUERY_STRING).then(unavailable(ConsistencyLevel.ONE, 1, 0)));
     cluster.node(1).prime(when(QUERY_STRING).then(unavailable(ConsistencyLevel.ONE, 1, 0)));
     cluster.node(2).prime(when(QUERY_STRING).then(rows().row("col1", "Yay!")));
@@ -154,7 +153,7 @@ public class ReactiveRetryIT {
   }
 
   private void assertUnavailableMetric(int nodeIndex, long expectedUnavailableCount) {
-    Metrics metrics = SESSION_RULE.session().getMetrics().orElseThrow(AssertionError::new);
+    Metrics metrics = SESSION_EXTENSION.session().getMetrics().orElseThrow(AssertionError::new);
     Node node = nodes.get(nodeIndex);
     Optional<Metric> expectedMetric = metrics.getNodeMetric(node, DefaultNodeMetric.UNAVAILABLES);
     assertThat(expectedMetric)

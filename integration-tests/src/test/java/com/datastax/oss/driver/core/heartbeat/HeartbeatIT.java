@@ -34,8 +34,7 @@ import com.datastax.oss.driver.api.core.config.ProgrammaticDriverConfigLoaderBui
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.protocol.internal.request.Register;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.cluster.QueryLog;
@@ -51,27 +50,27 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class HeartbeatIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   private static final String QUERY = "select * from foo";
   private BoundNode simulacronNode;
 
-  @Before
+  @BeforeEach
   public void setUp() {
-    SIMULACRON_RULE.cluster().acceptConnections();
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
-    simulacronNode = SIMULACRON_RULE.cluster().getNodes().iterator().next();
+    SIMULACRON_EXTENSION.cluster().acceptConnections();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
+    simulacronNode = SIMULACRON_EXTENSION.cluster().getNodes().iterator().next();
   }
 
   @Test
@@ -160,7 +159,7 @@ public class HeartbeatIT {
       throws InterruptedException {
     // Prime a query that will never return a response.
     String noResponseQueryStr = "delay";
-    SIMULACRON_RULE.cluster().prime(when(noResponseQueryStr).then(noResult()));
+    SIMULACRON_EXTENSION.cluster().prime(when(noResponseQueryStr).then(noResult()));
 
     try (CqlSession session = newSession()) {
       AtomicInteger heartbeats = countHeartbeatsOnRegularConnection();
@@ -236,7 +235,7 @@ public class HeartbeatIT {
             .withDuration(DefaultDriverOption.CONNECTION_INIT_QUERY_TIMEOUT, Duration.ofSeconds(2))
             .withDuration(DefaultDriverOption.RECONNECTION_MAX_DELAY, Duration.ofSeconds(1))
             .build();
-    return SessionUtils.newSession(SIMULACRON_RULE, loader);
+    return SessionUtils.newSession(SIMULACRON_EXTENSION, loader);
   }
 
   private AtomicInteger countHeartbeatsOnRegularConnection() {
@@ -250,7 +249,7 @@ public class HeartbeatIT {
   private AtomicInteger countHeartbeats(boolean regularConnection) {
     SocketAddress controlConnectionAddress = findControlConnectionAddress();
     AtomicInteger count = new AtomicInteger();
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .registerQueryListener(
             (n, l) -> count.incrementAndGet(),

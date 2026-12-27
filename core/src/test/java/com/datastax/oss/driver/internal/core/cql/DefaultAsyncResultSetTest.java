@@ -19,6 +19,7 @@ package com.datastax.oss.driver.internal.core.cql;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
 import static com.datastax.oss.driver.Assertions.assertThatStage;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -43,8 +44,8 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -56,7 +57,7 @@ public class DefaultAsyncResultSetTest {
   @Mock private CqlSession session;
   @Mock private InternalDriverContext context;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -65,19 +66,23 @@ public class DefaultAsyncResultSetTest {
     when(context.getProtocolVersion()).thenReturn(DefaultProtocolVersion.DEFAULT);
   }
 
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void should_fail_to_fetch_next_page_if_last() {
-    // Given
-    when(executionInfo.getPagingState()).thenReturn(null);
+    assertThatThrownBy(
+            () -> {
+              // Given
+              when(executionInfo.getPagingState()).thenReturn(null);
 
-    // When
-    DefaultAsyncResultSet resultSet =
-        new DefaultAsyncResultSet(
-            columnDefinitions, executionInfo, new ArrayDeque<>(), session, context);
+              // When
+              DefaultAsyncResultSet resultSet =
+                  new DefaultAsyncResultSet(
+                      columnDefinitions, executionInfo, new ArrayDeque<>(), session, context);
 
-    // Then
-    assertThat(resultSet.hasMorePages()).isFalse();
-    resultSet.fetchNextPage();
+              // Then
+              assertThat(resultSet.hasMorePages()).isFalse();
+              resultSet.fetchNextPage();
+            })
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -176,20 +181,24 @@ public class DefaultAsyncResultSetTest {
     assertThat(resultSet.wasApplied()).isTrue();
   }
 
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void should_fail_to_report_if_applied_if_column_present_but_empty() {
-    // Given
-    when(columnDefinitions.contains("[applied]")).thenReturn(true);
-    ColumnDefinition columnDefinition = mock(ColumnDefinition.class);
-    when(columnDefinition.getType()).thenReturn(DataTypes.BOOLEAN);
-    when(columnDefinitions.get("[applied]")).thenReturn(columnDefinition);
+    assertThatThrownBy(
+            () -> {
+              // Given
+              when(columnDefinitions.contains("[applied]")).thenReturn(true);
+              ColumnDefinition columnDefinition = mock(ColumnDefinition.class);
+              when(columnDefinition.getType()).thenReturn(DataTypes.BOOLEAN);
+              when(columnDefinitions.get("[applied]")).thenReturn(columnDefinition);
 
-    // When
-    DefaultAsyncResultSet resultSet =
-        new DefaultAsyncResultSet(
-            columnDefinitions, executionInfo, new ArrayDeque<>(), session, context);
+              // When
+              DefaultAsyncResultSet resultSet =
+                  new DefaultAsyncResultSet(
+                      columnDefinitions, executionInfo, new ArrayDeque<>(), session, context);
 
-    // Then
-    resultSet.wasApplied();
+              // Then
+              resultSet.wasApplied();
+            })
+        .isInstanceOf(IllegalStateException.class);
   }
 }

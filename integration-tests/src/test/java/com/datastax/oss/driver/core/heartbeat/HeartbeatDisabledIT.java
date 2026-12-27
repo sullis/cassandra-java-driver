@@ -24,19 +24,19 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** This test is separate from {@link HeartbeatIT} because it can't be parallelized. */
 public class HeartbeatDisabledIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(2));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2));
 
   @Test
   public void should_not_send_heartbeat_when_disabled() throws InterruptedException {
@@ -46,7 +46,7 @@ public class HeartbeatDisabledIT {
         SessionUtils.configLoaderBuilder()
             .withDuration(DefaultDriverOption.HEARTBEAT_INTERVAL, Duration.ofSeconds(0))
             .build();
-    try (CqlSession ignored = SessionUtils.newSession(SIMULACRON_RULE, loader)) {
+    try (CqlSession ignored = SessionUtils.newSession(SIMULACRON_EXTENSION, loader)) {
       AtomicInteger heartbeats = registerHeartbeatListener();
       SECONDS.sleep(35);
 
@@ -56,7 +56,7 @@ public class HeartbeatDisabledIT {
 
   private AtomicInteger registerHeartbeatListener() {
     AtomicInteger nonControlHeartbeats = new AtomicInteger();
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .registerQueryListener(
             (n, l) -> nonControlHeartbeats.incrementAndGet(),

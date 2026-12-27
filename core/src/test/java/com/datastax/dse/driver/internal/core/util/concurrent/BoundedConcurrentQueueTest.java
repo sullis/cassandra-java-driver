@@ -19,9 +19,10 @@ package com.datastax.dse.driver.internal.core.util.concurrent;
 
 import static com.datastax.oss.driver.Assertions.assertThatStage;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class BoundedConcurrentQueueTest {
 
@@ -69,11 +70,15 @@ public class BoundedConcurrentQueueTest {
     assertThatStage(enqueue5).isSuccess(e -> assertThat(e).isEqualTo(5));
   }
 
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void should_fail_to_insert_when_other_insert_already_pending() {
-    BoundedConcurrentQueue<Integer> queue = new BoundedConcurrentQueue<>(1);
-    assertThatStage(queue.offer(1)).isSuccess();
-    assertThatStage(queue.offer(2)).isNotDone();
-    queue.offer(3);
+    assertThatThrownBy(
+            () -> {
+              BoundedConcurrentQueue<Integer> queue = new BoundedConcurrentQueue<>(1);
+              assertThatStage(queue.offer(1)).isSuccess();
+              assertThatStage(queue.offer(2)).isNotDone();
+              queue.offer(3);
+            })
+        .isInstanceOf(IllegalStateException.class);
   }
 }

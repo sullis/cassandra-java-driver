@@ -19,17 +19,16 @@ package com.datastax.oss.driver.core.metadata;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.metadata.token.ByteOrderedToken;
 import java.time.Duration;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.CASSANDRA,
@@ -39,8 +38,10 @@ import org.junit.rules.TestRule;
             + "but is enabled by default in C* 4.0 (see CASSANDRA-7032 and CASSANDRA-13701)")
 public class ByteOrderedTokenIT extends TokenITBase {
 
-  private static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder()
           .withNodes(3)
           .withCreateOption("-p ByteOrderedPartitioner")
           .withCassandraConfiguration("range_request_timeout_in_ms", 45_000)
@@ -49,8 +50,10 @@ public class ByteOrderedTokenIT extends TokenITBase {
           .withCassandraConfiguration("request_timeout_in_ms", 45_000)
           .build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withKeyspace(false)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
@@ -58,20 +61,17 @@ public class ByteOrderedTokenIT extends TokenITBase {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
   public ByteOrderedTokenIT() {
     super("org.apache.cassandra.dht.ByteOrderedPartitioner", ByteOrderedToken.class, false);
   }
 
   @Override
   protected CqlSession session() {
-    return SESSION_RULE.session();
+    return SESSION_EXTENSION.session();
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
-    TokenITBase.createSchema(SESSION_RULE.session());
+    TokenITBase.createSchema(SESSION_EXTENSION.session());
   }
 }

@@ -30,7 +30,7 @@ import com.datastax.oss.driver.internal.core.context.MockedDriverContextFactory;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.net.InetSocketAddress;
 import java.util.Map;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("resource")
 public class SubnetAddressTranslatorTest {

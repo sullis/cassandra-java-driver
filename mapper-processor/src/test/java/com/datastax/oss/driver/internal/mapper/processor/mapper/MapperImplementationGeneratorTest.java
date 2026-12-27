@@ -19,7 +19,7 @@ package com.datastax.oss.driver.internal.mapper.processor.mapper;
 
 import com.squareup.javapoet.MethodSpec;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class MapperImplementationGeneratorTest extends MapperMethodGeneratorTest {
 

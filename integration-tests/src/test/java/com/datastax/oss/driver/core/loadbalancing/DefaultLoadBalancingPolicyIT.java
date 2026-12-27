@@ -35,8 +35,8 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.metadata.TokenMap;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.TopologyEvent;
@@ -51,20 +51,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class DefaultLoadBalancingPolicyIT {
 
   private static final String LOCAL_DC = "dc1";
 
-  private static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withNodes(4, 1).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withNodes(4, 1).build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withKeyspace(false)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
@@ -72,12 +76,9 @@ public class DefaultLoadBalancingPolicyIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute(
         "CREATE KEYSPACE test "
             + "WITH replication = {'class': 'NetworkTopologyStrategy', 'dc1': 2, 'dc2': 1}");
@@ -86,7 +87,7 @@ public class DefaultLoadBalancingPolicyIT {
 
   @Test
   public void should_ignore_remote_dcs() {
-    for (Node node : SESSION_RULE.session().getMetadata().getNodes().values()) {
+    for (Node node : SESSION_EXTENSION.session().getMetadata().getNodes().values()) {
       if (LOCAL_DC.equals(node.getDatacenter())) {
         assertThat(node.getDistance()).isEqualTo(NodeDistance.LOCAL);
         assertThat(node.getState()).isEqualTo(NodeState.UP);
@@ -104,7 +105,7 @@ public class DefaultLoadBalancingPolicyIT {
   @Test
   public void should_use_round_robin_on_local_dc_when_not_enough_routing_information() {
     ByteBuffer routingKey = TypeCodecs.INT.encodePrimitive(1, ProtocolVersion.DEFAULT);
-    TokenMap tokenMap = SESSION_RULE.session().getMetadata().getTokenMap().get();
+    TokenMap tokenMap = SESSION_EXTENSION.session().getMetadata().getTokenMap().get();
     // TODO add statements with setKeyspace when that is supported
     List<Statement> statements =
         ImmutableList.of(
@@ -123,7 +124,7 @@ public class DefaultLoadBalancingPolicyIT {
     for (Statement statement : statements) {
       List<Node> coordinators = new ArrayList<>();
       for (int i = 0; i < 12; i++) {
-        ResultSet rs = SESSION_RULE.session().execute(statement);
+        ResultSet rs = SESSION_EXTENSION.session().execute(statement);
         Node coordinator = rs.getExecutionInfo().getCoordinator();
         assertThat(coordinator.getDatacenter()).isEqualTo(LOCAL_DC);
         coordinators.add(coordinator);
@@ -140,7 +141,7 @@ public class DefaultLoadBalancingPolicyIT {
   public void should_prioritize_replicas_when_routing_information_present() {
     CqlIdentifier keyspace = CqlIdentifier.fromCql("test");
     ByteBuffer routingKey = TypeCodecs.INT.encodePrimitive(1, ProtocolVersion.DEFAULT);
-    TokenMap tokenMap = SESSION_RULE.session().getMetadata().getTokenMap().get();
+    TokenMap tokenMap = SESSION_EXTENSION.session().getMetadata().getTokenMap().get();
     Set<Node> localReplicas = new HashSet<>();
     for (Node replica : tokenMap.getReplicas(keyspace, routingKey)) {
       if (replica.getDatacenter().equals(LOCAL_DC)) {
@@ -164,7 +165,7 @@ public class DefaultLoadBalancingPolicyIT {
       // reasonable distribution:
       Map<Node, Integer> hits = new HashMap<>();
       for (int i = 0; i < 2000; i++) {
-        ResultSet rs = SESSION_RULE.session().execute(statement);
+        ResultSet rs = SESSION_EXTENSION.session().execute(statement);
         Node coordinator = rs.getExecutionInfo().getCoordinator();
         assertThat(localReplicas).contains(coordinator);
         assertThat(coordinator.getDatacenter()).isEqualTo(LOCAL_DC);
@@ -181,9 +182,10 @@ public class DefaultLoadBalancingPolicyIT {
   public void should_hit_non_replicas_when_routing_information_present_but_all_replicas_down() {
     CqlIdentifier keyspace = CqlIdentifier.fromCql("test");
     ByteBuffer routingKey = TypeCodecs.INT.encodePrimitive(1, ProtocolVersion.DEFAULT);
-    TokenMap tokenMap = SESSION_RULE.session().getMetadata().getTokenMap().get();
+    TokenMap tokenMap = SESSION_EXTENSION.session().getMetadata().getTokenMap().get();
 
-    InternalDriverContext context = (InternalDriverContext) SESSION_RULE.session().getContext();
+    InternalDriverContext context =
+        (InternalDriverContext) SESSION_EXTENSION.session().getContext();
 
     Set<Node> localReplicas = new HashSet<>();
     for (Node replica : tokenMap.getReplicas(keyspace, routingKey)) {
@@ -211,7 +213,7 @@ public class DefaultLoadBalancingPolicyIT {
     for (Statement statement : statements) {
       List<Node> coordinators = new ArrayList<>();
       for (int i = 0; i < 6; i++) {
-        ResultSet rs = SESSION_RULE.session().execute(statement);
+        ResultSet rs = SESSION_EXTENSION.session().execute(statement);
         Node coordinator = rs.getExecutionInfo().getCoordinator();
         coordinators.add(coordinator);
         assertThat(coordinator.getDatacenter()).isEqualTo(LOCAL_DC);
@@ -237,7 +239,7 @@ public class DefaultLoadBalancingPolicyIT {
   @Test
   public void should_apply_node_filter() {
     Set<Node> localNodes = new HashSet<>();
-    for (Node node : SESSION_RULE.session().getMetadata().getNodes().values()) {
+    for (Node node : SESSION_EXTENSION.session().getMetadata().getNodes().values()) {
       if (node.getDatacenter().equals(LOCAL_DC)) {
         localNodes.add(node);
       }
@@ -251,8 +253,8 @@ public class DefaultLoadBalancingPolicyIT {
     // Open a separate session with a filter
     try (CqlSession session =
         SessionUtils.newSession(
-            CCM_RULE,
-            SESSION_RULE.keyspace(),
+            CCM_EXTENSION,
+            SESSION_EXTENSION.keyspace(),
             null,
             null,
             node -> !node.getEndPoint().equals(ignoredEndPoint))) {

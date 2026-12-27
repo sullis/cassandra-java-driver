@@ -18,18 +18,19 @@
 package com.datastax.oss.driver.internal.core.type.codec.extras.enums;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
 import com.datastax.oss.driver.api.core.type.codec.ExtraTypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.internal.core.type.codec.CodecTestBase;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class EnumNameCodecTest extends CodecTestBase<DefaultProtocolVersion> {
 
-  @Before
+  @BeforeEach
   public void setup() {
     codec = ExtraTypeCodecs.enumNamesOf(DefaultProtocolVersion.class);
   }
@@ -49,9 +50,9 @@ public class EnumNameCodecTest extends CodecTestBase<DefaultProtocolVersion> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_invalid_name() {
-    decode("0x1234");
+    assertThatThrownBy(() -> decode("0x1234")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -69,9 +70,10 @@ public class EnumNameCodecTest extends CodecTestBase<DefaultProtocolVersion> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a valid enum constant");
+    assertThatThrownBy(() -> parse("not a valid enum constant"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

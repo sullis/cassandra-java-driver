@@ -38,19 +38,15 @@ import com.datastax.oss.protocol.internal.response.result.DefaultRows;
 import com.datastax.oss.protocol.internal.response.result.RawType;
 import com.datastax.oss.protocol.internal.response.result.RowsMetadata;
 import com.datastax.oss.protocol.internal.util.Bytes;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.List;
 import java.util.Queue;
-import org.junit.Before;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public abstract class CqlRequestHandlerTestBase {
 
   protected static final SimpleStatement UNDEFINED_IDEMPOTENCE_STATEMENT =
@@ -73,7 +69,7 @@ public abstract class CqlRequestHandlerTestBase {
   @Mock protected NodeMetricUpdater nodeMetricUpdater2;
   @Mock protected NodeMetricUpdater nodeMetricUpdater3;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -118,7 +114,6 @@ public abstract class CqlRequestHandlerTestBase {
    * The combination of the default idempotence option and statement setting that produce an
    * idempotent statement.
    */
-  @DataProvider
   public static Object[][] idempotentConfig() {
     return new Object[][] {
       new Object[] {true, UNDEFINED_IDEMPOTENCE_STATEMENT},
@@ -134,7 +129,6 @@ public abstract class CqlRequestHandlerTestBase {
    * The combination of the default idempotence option and statement setting that produce a non
    * idempotent statement.
    */
-  @DataProvider
   public static Object[][] nonIdempotentConfig() {
     return new Object[][] {
       new Object[] {false, UNDEFINED_IDEMPOTENCE_STATEMENT},
@@ -146,7 +140,6 @@ public abstract class CqlRequestHandlerTestBase {
     };
   }
 
-  @DataProvider
   public static Object[][] allIdempotenceConfigs() {
     return TestDataProviders.concat(idempotentConfig(), nonIdempotentConfig());
   }

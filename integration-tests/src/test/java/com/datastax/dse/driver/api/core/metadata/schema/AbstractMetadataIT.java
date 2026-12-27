@@ -22,42 +22,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Optional;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
 
 /* Abstract class to hold common methods for Metadata Schema tests. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public abstract class AbstractMetadataIT {
 
-  /* Convenience method for executing a CQL statement using the test's Session Rule. */
+  /* Convenience method for executing a CQL statement using the test's session extension. */
   public void execute(String cql) {
-    getSessionRule()
+    getSessionExtension()
         .session()
         .execute(
             SimpleStatement.builder(cql)
-                .setExecutionProfile(getSessionRule().slowProfile())
+                .setExecutionProfile(getSessionExtension().slowProfile())
                 .build());
   }
 
   /**
-   * Convenience method for retrieving the Keyspace metadata from this test's Session Rule. Also
-   * asserts the Keyspace exists and has the expected name.
+   * Convenience method for retrieving the Keyspace metadata from this test's session extension.
+   * Also asserts the Keyspace exists and has the expected name.
    */
   public DseKeyspaceMetadata getKeyspace() {
     Optional<KeyspaceMetadata> keyspace =
-        getSessionRule().session().getMetadata().getKeyspace(getSessionRule().keyspace());
+        getSessionExtension().session().getMetadata().getKeyspace(getSessionExtension().keyspace());
     assertThat(keyspace)
         .isPresent()
         .hasValueSatisfying(
             ks -> {
               assertThat(ks).isInstanceOf(DseKeyspaceMetadata.class);
-              assertThat(ks.getName()).isEqualTo(getSessionRule().keyspace());
+              assertThat(ks.getName()).isEqualTo(getSessionExtension().keyspace());
             });
     return ((DseKeyspaceMetadata) keyspace.get());
   }
 
-  /* Concrete ITs should return their ClassRule SessionRule. */
-  protected abstract SessionRule<CqlSession> getSessionRule();
+  /* Concrete ITs should return their class-level SessionExtension. */
+  protected abstract SessionExtension<CqlSession> getSessionExtension();
 }

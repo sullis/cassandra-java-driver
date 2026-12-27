@@ -32,42 +32,46 @@ import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.cql.CqlRequestHandler;
 import com.datastax.oss.driver.internal.core.tracker.RequestLogger;
 import com.google.common.base.Strings;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ExecutionInfoWarningsIT {
 
   private static final String KEY = "test";
 
-  private CustomCcmRule ccmRule =
-      new CustomCcmRule.Builder()
+  @RegisterExtension
+  @Order(1)
+  private CustomCcmExtension ccmExtension =
+      new CustomCcmExtension.Builder()
           // set the warn threshold to 5Kb (default is 64Kb in newer versions)
           .withCassandraConfiguration("batch_size_warn_threshold_in_kb", "5")
           .build();
-  private SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 20)
@@ -79,28 +83,25 @@ public class ExecutionInfoWarningsIT {
                   .build())
           .build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
   @Mock private Appender<ILoggingEvent> appender;
   @Captor private ArgumentCaptor<ILoggingEvent> loggingEventCaptor;
   private Logger logger;
   private Level originalLoggerLevel;
 
-  @Before
+  @BeforeEach
   public void createSchema() {
     // table with simple primary key, single cell.
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          sessionRule
-              .session()
-              .execute(
-                  SimpleStatement.builder(
-                          "CREATE TABLE IF NOT EXISTS test (k int primary key, v text)")
-                      .setExecutionProfile(sessionRule.slowProfile())
-                      .build());
-        });
+        () ->
+            sessionExtension
+                .session()
+                .execute(
+                    SimpleStatement.builder(
+                            "CREATE TABLE IF NOT EXISTS test (k int primary key, v text)")
+                        .setExecutionProfile(sessionExtension.slowProfile())
+                        .build()));
     for (int i = 0; i < 100; i++) {
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               SimpleStatement.builder("INSERT INTO test (k, v) VALUES (?, ?)")
@@ -109,7 +110,7 @@ public class ExecutionInfoWarningsIT {
     }
   }
 
-  @Before
+  @BeforeEach
   public void setupLogger() {
     logger = (Logger) LoggerFactory.getLogger(CqlRequestHandler.class);
     originalLoggerLevel = logger.getLevel();
@@ -117,7 +118,7 @@ public class ExecutionInfoWarningsIT {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void cleanupLogger() {
     logger.setLevel(originalLoggerLevel);
     logger.detachAppender(appender);
@@ -128,7 +129,7 @@ public class ExecutionInfoWarningsIT {
   public void should_execute_query_and_log_server_side_warnings() {
     final String query = "SELECT count(*) FROM test;";
     Statement<?> st = SimpleStatement.builder(query).build();
-    ResultSet result = sessionRule.session().execute(st);
+    ResultSet result = sessionExtension.session().execute(st);
 
     ExecutionInfo executionInfo = result.getExecutionInfo();
     assertThat(executionInfo).isNotNull();
@@ -153,7 +154,7 @@ public class ExecutionInfoWarningsIT {
     final String query = "SELECT count(*) FROM test;";
     Statement<?> st =
         SimpleStatement.builder(query).setExecutionProfileName("log-disabled").build();
-    ResultSet result = sessionRule.session().execute(st);
+    ResultSet result = sessionExtension.session().execute(st);
 
     ExecutionInfo executionInfo = result.getExecutionInfo();
     assertThat(executionInfo).isNotNull();
@@ -179,7 +180,7 @@ public class ExecutionInfoWarningsIT {
                 + "APPLY BATCH",
             Strings.repeat("1", 2 * 1024), Strings.repeat("1", 3 * 1024));
     Statement<?> st = SimpleStatement.builder(query).build();
-    ResultSet result = sessionRule.session().execute(st);
+    ResultSet result = sessionExtension.session().execute(st);
     ExecutionInfo executionInfo = result.getExecutionInfo();
     assertThat(executionInfo).isNotNull();
     List<String> warnings = executionInfo.getWarnings();
@@ -202,7 +203,7 @@ public class ExecutionInfoWarningsIT {
                     .contains("' generated server side warning(s): ")
                     .contains("Batch")
                     .contains("for")
-                    .contains(String.format("%s.test", sessionRule.keyspace().asCql(true)))
+                    .contains(String.format("%s.test", sessionExtension.keyspace().asCql(true)))
                     .contains("is of size")
                     .containsPattern("exceeding specified .*threshold"));
   }

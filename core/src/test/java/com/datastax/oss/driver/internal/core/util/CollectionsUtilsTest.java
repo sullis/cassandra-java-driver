@@ -22,18 +22,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.List;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class CollectionsUtilsTest {
-  @Test
-  @UseDataProvider("listsProvider")
+  @ParameterizedTest
+  @MethodSource("listsProvider")
   public void should_combine_two_lists_by_index(
       List<Integer> firstList, List<Integer> secondList, Map<Integer, Integer> expected) {
 
@@ -57,7 +54,6 @@ public class CollectionsUtilsTest {
         .hasMessageMatching("Cannot combine lists with not matching sizes");
   }
 
-  @DataProvider
   public static Object[][] listsProvider() {
 
     return new Object[][] {

@@ -38,41 +38,43 @@ import com.datastax.oss.driver.api.mapper.annotations.GetEntity;
 import com.datastax.oss.driver.api.mapper.annotations.Insert;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.driver.shaded.guava.common.collect.Sets;
 import java.util.UUID;
 import java.util.stream.Stream;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class GetEntityIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static final UUID PRODUCT_2D_ID = UUID.randomUUID();
 
   private static ProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
-    for (String query : createStatements(CCM_RULE)) {
+    for (String query : createStatements(CCM_EXTENSION)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     UserDefinedType dimensions2d =
@@ -88,7 +90,7 @@ public class GetEntityIT extends InventoryITBase {
         dimensions2d.newValue(12, 34));
 
     InventoryMapper inventoryMapper = new GetEntityIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
 
     dao.save(FLAMETHROWER);
     dao.save(MP3_DOWNLOAD);
@@ -96,7 +98,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_complete_row() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -111,7 +113,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_not_get_entity_from_partial_row_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -125,7 +127,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_partial_row_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -144,7 +146,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_complete_udt_value() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -158,7 +160,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_not_get_entity_from_partial_udt_value_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -172,7 +174,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_partial_udt_value_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -189,7 +191,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_first_row_of_result_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs = session.execute("SELECT * FROM product");
 
     Product product = dao.getOne(rs);
@@ -199,7 +201,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_entity_from_first_row_of_async_result_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     AsyncResultSet rs =
         CompletableFutures.getUninterruptibly(session.executeAsync("SELECT * FROM product"));
 
@@ -210,7 +212,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_iterable_from_result_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs = session.execute("SELECT * FROM product");
     PagingIterable<Product> products = dao.get(rs);
     assertThat(Sets.newHashSet(products)).containsOnly(FLAMETHROWER, MP3_DOWNLOAD);
@@ -218,7 +220,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_stream_from_result_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs = session.execute("SELECT * FROM product");
     Stream<Product> products = dao.getAsStream(rs);
     assertThat(products).containsOnly(FLAMETHROWER, MP3_DOWNLOAD);
@@ -226,7 +228,7 @@ public class GetEntityIT extends InventoryITBase {
 
   @Test
   public void should_get_async_iterable_from_async_result_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     AsyncResultSet rs =
         CompletableFutures.getUninterruptibly(session.executeAsync("SELECT * FROM product"));
     MappedAsyncPagingIterable<Product> products = dao.get(rs);

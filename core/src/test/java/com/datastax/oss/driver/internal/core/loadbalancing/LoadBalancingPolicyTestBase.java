@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.loadbalancing;
 
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Logger;
@@ -33,16 +34,16 @@ import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.DefaultNode;
 import com.datastax.oss.driver.internal.core.metadata.MetadataManager;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public abstract class LoadBalancingPolicyTestBase {
 
   @Mock protected DefaultNode node1;
@@ -61,16 +62,19 @@ public abstract class LoadBalancingPolicyTestBase {
 
   protected Logger logger;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getSessionName()).thenReturn("test");
     when(context.getConfig()).thenReturn(config);
     when(config.getProfile(DriverExecutionProfile.DEFAULT_NAME)).thenReturn(defaultProfile);
 
     when(defaultProfile.getName()).thenReturn(DriverExecutionProfile.DEFAULT_NAME);
-    when(defaultProfile.isDefined(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER))
+    // the policies also check other options, which aren't stubbed
+    lenient()
+        .when(defaultProfile.isDefined(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER))
         .thenReturn(true);
-    when(defaultProfile.getString(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER))
+    lenient()
+        .when(defaultProfile.getString(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER))
         .thenReturn("dc1");
     when(defaultProfile.getBoolean(DefaultDriverOption.LOAD_BALANCING_POLICY_SLOW_AVOIDANCE, true))
         .thenReturn(true);
@@ -89,14 +93,14 @@ public abstract class LoadBalancingPolicyTestBase {
     logger.addAppender(appender);
 
     for (Node node : ImmutableList.of(node1, node2, node3, node4, node5)) {
-      when(node.getDatacenter()).thenReturn("dc1");
+      lenient().when(node.getDatacenter()).thenReturn("dc1");
     }
 
     when(context.getLocalDatacenter(anyString())).thenReturn(null);
     when(context.getConsistencyLevelRegistry()).thenReturn(new DefaultConsistencyLevelRegistry());
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
   }

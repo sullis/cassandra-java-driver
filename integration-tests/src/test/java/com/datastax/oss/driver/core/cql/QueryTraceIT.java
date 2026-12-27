@@ -27,32 +27,32 @@ import com.datastax.oss.driver.api.core.cql.QueryTrace;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.metadata.EndPoint;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class QueryTraceIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   @Test
   public void should_not_have_tracing_id_when_tracing_disabled() {
     ExecutionInfo executionInfo =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute("SELECT release_version FROM system.local")
             .getExecutionInfo();
@@ -69,7 +69,7 @@ public class QueryTraceIT {
   @Test
   public void should_fetch_trace_when_tracing_enabled() {
     ExecutionInfo executionInfo =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 SimpleStatement.builder("SELECT release_version FROM system.local")
@@ -79,11 +79,11 @@ public class QueryTraceIT {
 
     assertThat(executionInfo.getTracingId()).isNotNull();
 
-    EndPoint contactPoint = CCM_RULE.getContactPoints().iterator().next();
+    EndPoint contactPoint = CCM_EXTENSION.getContactPoints().iterator().next();
     InetAddress nodeAddress = ((InetSocketAddress) contactPoint.resolve()).getAddress();
     boolean expectPorts =
-        CCM_RULE.getCassandraVersion().nextStable().compareTo(Version.V4_0_0) >= 0
-            && !CCM_RULE.isDistributionOf(BackendType.DSE);
+        CCM_EXTENSION.getCassandraVersion().nextStable().compareTo(Version.V4_0_0) >= 0
+            && !CCM_EXTENSION.isDistributionOf(BackendType.DSE);
 
     QueryTrace queryTrace = executionInfo.getQueryTrace();
     assertThat(queryTrace.getTracingId()).isEqualTo(executionInfo.getTracingId());
@@ -92,7 +92,7 @@ public class QueryTraceIT {
     assertThat(queryTrace.getCoordinatorAddress().getAddress()).isEqualTo(nodeAddress);
     if (expectPorts) {
       Row row =
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   "SELECT coordinator_port FROM system_traces.sessions WHERE session_id = "
@@ -117,7 +117,7 @@ public class QueryTraceIT {
     assertThat(sourceAddress0.getAddress()).isEqualTo(nodeAddress);
     if (expectPorts) {
       Row row =
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   "SELECT source_port FROM system_traces.events WHERE session_id = "

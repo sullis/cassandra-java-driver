@@ -28,17 +28,17 @@ import ch.qos.logback.core.Appender;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.session.Session;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.Strict.class)
+@ExtendWith(MockitoExtension.class)
 public class MultiplexingNodeStateListenerTest {
 
   @Mock private NodeStateListener child1;
@@ -52,7 +52,7 @@ public class MultiplexingNodeStateListenerTest {
   private Logger logger;
   private Level initialLogLevel;
 
-  @Before
+  @BeforeEach
   public void addAppenders() {
     logger = (Logger) LoggerFactory.getLogger(MultiplexingNodeStateListener.class);
     initialLogLevel = logger.getLevel();
@@ -60,7 +60,7 @@ public class MultiplexingNodeStateListenerTest {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void removeAppenders() {
     logger.detachAppender(appender);
     logger.setLevel(initialLogLevel);

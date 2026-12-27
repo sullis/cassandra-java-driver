@@ -19,7 +19,7 @@ package com.datastax.oss.driver.internal.mapper.processor.util;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CapitalizerTest {
 

@@ -19,20 +19,21 @@ package com.datastax.oss.driver.core.metadata;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.metadata.token.Murmur3Token;
 import java.time.Duration;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class Murmur3TokenIT extends TokenITBase {
 
-  private static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder()
           .withNodes(3)
           .withCassandraConfiguration("range_request_timeout_in_ms", 45_000)
           .withCassandraConfiguration("read_request_timeout_in_ms", 45_000)
@@ -40,8 +41,10 @@ public class Murmur3TokenIT extends TokenITBase {
           .withCassandraConfiguration("request_timeout_in_ms", 45_000)
           .build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withKeyspace(false)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
@@ -49,20 +52,17 @@ public class Murmur3TokenIT extends TokenITBase {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
   public Murmur3TokenIT() {
     super("org.apache.cassandra.dht.Murmur3Partitioner", Murmur3Token.class, false);
   }
 
   @Override
   protected CqlSession session() {
-    return SESSION_RULE.session();
+    return SESSION_EXTENSION.session();
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
-    TokenITBase.createSchema(SESSION_RULE.session());
+    TokenITBase.createSchema(SESSION_EXTENSION.session());
   }
 }

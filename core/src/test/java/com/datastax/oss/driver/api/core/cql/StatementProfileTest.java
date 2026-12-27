@@ -24,23 +24,19 @@ import static org.mockito.Mockito.when;
 import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.internal.core.cql.DefaultBoundStatement;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class StatementProfileTest {
 
   private static final DriverExecutionProfile PROFILE = mock(DriverExecutionProfile.class);
   private static final String NAME = "mockProfileName";
 
-  @Test
-  @UseDataProvider("statements")
+  @ParameterizedTest
+  @MethodSource("statements")
   public void should_set_profile_and_name_on_statement(
       Statement<?> statement,
       Operation operation1,
@@ -55,8 +51,8 @@ public class StatementProfileTest {
     assertThat(statement.getExecutionProfile()).isEqualTo(expectedProfile);
   }
 
-  @Test
-  @UseDataProvider("builders")
+  @ParameterizedTest
+  @MethodSource("builders")
   public void should_set_profile_and_name_on_builder(
       StatementBuilder<?, ?> builder,
       Operation operation1,
@@ -91,7 +87,6 @@ public class StatementProfileTest {
     };
   }
 
-  @DataProvider
   public static Object[][] statements() {
     SimpleStatement simpleStatement = SimpleStatement.newInstance("mock query");
     Object[][] statements =
@@ -103,7 +98,6 @@ public class StatementProfileTest {
     return TestDataProviders.combine(statements, scenarios());
   }
 
-  @DataProvider
   public static Object[][] builders() {
     SimpleStatement simpleStatement = SimpleStatement.newInstance("mock query");
     Object[][] builders =

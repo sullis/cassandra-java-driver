@@ -26,8 +26,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class PersistentZonedTimestampCodecTest extends CodecTestBase<ZonedDateTime> {
 
@@ -72,7 +72,7 @@ public class PersistentZonedTimestampCodecTest extends CodecTestBase<ZonedDateTi
   private static final String EPOCH_MILLIS_EUROPE_PARIS_FORMATTED =
       "('1969-12-31T23:59:59.872Z','Europe/Paris')";
 
-  @Before
+  @BeforeEach
   public void setup() {
     codec = ExtraTypeCodecs.ZONED_TIMESTAMP_PERSISTED;
   }

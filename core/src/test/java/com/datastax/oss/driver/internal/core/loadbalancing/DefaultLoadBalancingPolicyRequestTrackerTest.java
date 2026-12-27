@@ -26,8 +26,8 @@ import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 
 public class DefaultLoadBalancingPolicyRequestTrackerTest extends LoadBalancingPolicyTestBase {
@@ -39,7 +39,7 @@ public class DefaultLoadBalancingPolicyRequestTrackerTest extends LoadBalancingP
   private DefaultLoadBalancingPolicy policy;
   private long nextNanoTime;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

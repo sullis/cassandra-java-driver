@@ -37,11 +37,11 @@ import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.session.SessionBuilder;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import com.datastax.oss.driver.internal.core.config.cloud.CloudConfigFactory;
 import com.datastax.oss.driver.internal.core.ssl.DefaultSslEngineFactory;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
-import com.github.tomakehurst.wiremock.junit.WireMockRule;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -52,29 +52,41 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.List;
 import javax.net.ssl.SSLContext;
-import org.junit.ClassRule;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(IsolatedTests.class)
-@Ignore("Disabled because it is causing trouble in Jenkins CI")
+@Tag("IsolatedTests")
+@Disabled("Disabled because it is causing trouble in Jenkins CI")
 public class CloudIT {
 
   private static final String BUNDLE_URL_PATH = "/certs/bundles/creds.zip";
 
-  @ClassRule public static SniProxyRule proxyRule = new SniProxyRule();
+  @RegisterExtension public static SniProxyExtension proxyExtension = new SniProxyExtension();
 
   // Used only to host the secure connect bundle, for tests that require external URLs
-  @Rule
-  public WireMockRule wireMockRule =
-      new WireMockRule(wireMockConfig().dynamicPort().dynamicHttpsPort());
+  // A fresh server for each test, with the static WireMock client (stubFor...) pointed at it.
+  private final WireMockServer wireMockServer =
+      new WireMockServer(wireMockConfig().dynamicPort().dynamicHttpsPort());
+
+  @BeforeEach
+  public void startWireMock() {
+    wireMockServer.start();
+    WireMock.configureFor("localhost", wireMockServer.port());
+  }
+
+  @AfterEach
+  public void stopWireMock() {
+    wireMockServer.stop();
+  }
 
   @Test
   public void should_connect_to_proxy_using_path() {
     ResultSet set;
-    Path bundle = proxyRule.getProxy().getDefaultBundlePath();
+    Path bundle = proxyExtension.getProxy().getDefaultBundlePath();
     try (CqlSession session =
         CqlSession.builder()
             .withAuthCredentials("cassandra", "cassandra")
@@ -88,7 +100,7 @@ public class CloudIT {
   @Test
   public void should_connect_and_log_info_that_config_json_with_username_password_was_provided() {
     ResultSet set;
-    Path bundle = proxyRule.getProxy().getDefaultBundlePath();
+    Path bundle = proxyExtension.getProxy().getDefaultBundlePath();
     LoggerTest.LoggerSetup logger = setupTestLogger(CloudConfigFactory.class, Level.INFO);
 
     try (CqlSession session =
@@ -111,7 +123,7 @@ public class CloudIT {
   @Test
   public void
       should_fail_with_auth_error_when_connecting_using_bundle_with_username_password_in_config_json() {
-    Path bundle = proxyRule.getProxy().getDefaultBundlePath();
+    Path bundle = proxyExtension.getProxy().getDefaultBundlePath();
 
     // fails with auth error because username/password from config.json is ignored
     AllNodesFailedException exception = null;
@@ -129,7 +141,7 @@ public class CloudIT {
   @Test
   public void should_connect_to_proxy_without_credentials() {
     ResultSet set;
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
     try (CqlSession session =
         CqlSession.builder()
             .withCloudSecureConnectBundle(bundle)
@@ -142,7 +154,7 @@ public class CloudIT {
 
   @Test
   public void should_connect_to_proxy_using_non_normalized_path() {
-    Path bundle = proxyRule.getProxy().getBundlesRootPath().resolve("../bundles/creds-v1.zip");
+    Path bundle = proxyExtension.getProxy().getBundlesRootPath().resolve("../bundles/creds-v1.zip");
     ResultSet set;
     try (CqlSession session =
         CqlSession.builder()
@@ -156,7 +168,7 @@ public class CloudIT {
 
   @Test
   public void should_connect_to_proxy_using_input_stream() throws IOException {
-    InputStream bundle = Files.newInputStream(proxyRule.getProxy().getDefaultBundlePath());
+    InputStream bundle = Files.newInputStream(proxyExtension.getProxy().getDefaultBundlePath());
     ResultSet set;
     try (CqlSession session =
         CqlSession.builder()
@@ -171,7 +183,7 @@ public class CloudIT {
   @Test
   public void should_connect_to_proxy_using_URL() throws IOException {
     // given
-    byte[] bundle = Files.readAllBytes(proxyRule.getProxy().getDefaultBundlePath());
+    byte[] bundle = Files.readAllBytes(proxyExtension.getProxy().getDefaultBundlePath());
     stubFor(
         any(urlEqualTo(BUNDLE_URL_PATH))
             .willReturn(
@@ -180,7 +192,7 @@ public class CloudIT {
                     .withHeader("Content-Type", "application/octet-stream")
                     .withBody(bundle)));
     URL bundleUrl =
-        new URL(String.format("http://localhost:%d%s", wireMockRule.port(), BUNDLE_URL_PATH));
+        new URL(String.format("http://localhost:%d%s", wireMockServer.port(), BUNDLE_URL_PATH));
 
     // when
     ResultSet set;
@@ -199,7 +211,7 @@ public class CloudIT {
   @Test
   public void should_connect_to_proxy_using_absolute_path_provided_in_the_session_setting() {
     // given
-    String bundle = proxyRule.getProxy().getDefaultBundlePath().toString();
+    String bundle = proxyExtension.getProxy().getDefaultBundlePath().toString();
     DriverConfigLoader loader =
         DriverConfigLoader.programmaticBuilder()
             .withString(DefaultDriverOption.CLOUD_SECURE_CONNECT_BUNDLE, bundle)
@@ -222,7 +234,11 @@ public class CloudIT {
   public void should_connect_to_proxy_using_non_normalized_path_provided_in_the_session_setting() {
     // given
     String bundle =
-        proxyRule.getProxy().getBundlesRootPath().resolve("../bundles/creds-v1.zip").toString();
+        proxyExtension
+            .getProxy()
+            .getBundlesRootPath()
+            .resolve("../bundles/creds-v1.zip")
+            .toString();
     DriverConfigLoader loader =
         DriverConfigLoader.programmaticBuilder()
             .withString(DefaultDriverOption.CLOUD_SECURE_CONNECT_BUNDLE, bundle)
@@ -245,7 +261,7 @@ public class CloudIT {
   public void
       should_connect_to_proxy_using_url_with_file_protocol_provided_in_the_session_setting() {
     // given
-    String bundle = proxyRule.getProxy().getDefaultBundlePath().toString();
+    String bundle = proxyExtension.getProxy().getDefaultBundlePath().toString();
     DriverConfigLoader loader =
         DriverConfigLoader.programmaticBuilder()
             .withString(DefaultDriverOption.CLOUD_SECURE_CONNECT_BUNDLE, bundle)
@@ -268,7 +284,7 @@ public class CloudIT {
   public void should_connect_to_proxy_using_url_with_http_protocol_provided_in_the_session_setting()
       throws IOException {
     // given
-    byte[] bundle = Files.readAllBytes(proxyRule.getProxy().getDefaultBundlePath());
+    byte[] bundle = Files.readAllBytes(proxyExtension.getProxy().getDefaultBundlePath());
     stubFor(
         any(urlEqualTo(BUNDLE_URL_PATH))
             .willReturn(
@@ -276,7 +292,8 @@ public class CloudIT {
                     .withStatus(200)
                     .withHeader("Content-Type", "application/octet-stream")
                     .withBody(bundle)));
-    String bundleUrl = String.format("http://localhost:%d%s", wireMockRule.port(), BUNDLE_URL_PATH);
+    String bundleUrl =
+        String.format("http://localhost:%d%s", wireMockServer.port(), BUNDLE_URL_PATH);
     DriverConfigLoader loader =
         DriverConfigLoader.programmaticBuilder()
             .withString(DefaultDriverOption.CLOUD_SECURE_CONNECT_BUNDLE, bundleUrl)
@@ -301,7 +318,7 @@ public class CloudIT {
     // given
     LoggerTest.LoggerSetup logger = setupTestLogger(SessionBuilder.class, Level.INFO);
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()
@@ -338,7 +355,7 @@ public class CloudIT {
                 DefaultDriverOption.CONTACT_POINTS, Collections.singletonList("localhost:9042"))
             .build();
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()
@@ -370,7 +387,7 @@ public class CloudIT {
     // given
     LoggerTest.LoggerSetup logger = setupTestLogger(SessionBuilder.class, Level.INFO);
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()
@@ -406,7 +423,7 @@ public class CloudIT {
             .withClass(DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS, DefaultSslEngineFactory.class)
             .build();
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()
@@ -441,7 +458,7 @@ public class CloudIT {
             .withString(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER, "dc-ignore")
             .build();
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()
@@ -472,7 +489,7 @@ public class CloudIT {
     // given
     LoggerTest.LoggerSetup logger = setupTestLogger(SessionBuilder.class, Level.INFO);
 
-    Path bundle = proxyRule.getProxy().getBundleWithoutCredentialsPath();
+    Path bundle = proxyExtension.getProxy().getBundleWithoutCredentialsPath();
 
     try (CqlSession session =
         CqlSession.builder()

@@ -35,52 +35,54 @@ import com.datastax.oss.driver.api.mapper.annotations.Insert;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class InsertIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
-    for (String query : createStatements(CCM_RULE)) {
+    for (String query : createStatements(CCM_EXTENSION)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     InventoryMapper inventoryMapper = new InsertIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void clearProductData() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE product")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
   }
 
@@ -105,7 +107,7 @@ public class InsertIT extends InventoryITBase {
   public void should_return_bound_statement_to_execute() {
     assertThat(dao.findById(FLAMETHROWER.getId())).isNull();
     BoundStatement bs = dao.saveReturningBoundStatement(FLAMETHROWER);
-    ResultSet rs = SESSION_RULE.session().execute(bs);
+    ResultSet rs = SESSION_EXTENSION.session().execute(bs);
     assertThat(rs.getAvailableWithoutFetching()).isZero();
     assertThat(dao.findById(FLAMETHROWER.getId())).isEqualTo(FLAMETHROWER);
   }
@@ -135,7 +137,7 @@ public class InsertIT extends InventoryITBase {
     long timestamp = 1234;
     dao.saveWithBoundTimestamp(FLAMETHROWER, timestamp);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -153,7 +155,7 @@ public class InsertIT extends InventoryITBase {
 
     dao.saveWithLiteralTimestamp(FLAMETHROWER);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -172,7 +174,7 @@ public class InsertIT extends InventoryITBase {
     int insertedTtl = 86400;
     dao.saveWithBoundTtl(FLAMETHROWER, insertedTtl);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -189,7 +191,7 @@ public class InsertIT extends InventoryITBase {
 
     dao.saveWithLiteralTtl(FLAMETHROWER);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(
@@ -207,7 +209,7 @@ public class InsertIT extends InventoryITBase {
     long timestamp = 1234;
     CompletableFutures.getUninterruptibly(dao.saveAsyncWithBoundTimestamp(FLAMETHROWER, timestamp));
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row =
         session
             .execute(

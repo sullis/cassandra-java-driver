@@ -51,38 +51,38 @@ import com.datastax.oss.driver.api.core.servererrors.ServerError;
 import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
 import com.datastax.oss.driver.api.core.servererrors.WriteTimeoutException;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.api.testinfra.simulacron.QueryCounter;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.retry.DefaultRetryPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.stubbing.CloseType;
 import com.datastax.oss.simulacron.common.stubbing.DisconnectAction;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.MessageFormatter;
 
-@RunWith(DataProviderRunner.class)
 public class DefaultRetryPolicyIT {
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  @Order(1)
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
-  public @Rule SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  public SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withBoolean(DefaultDriverOption.REQUEST_DEFAULT_IDEMPOTENCE, true)
@@ -106,24 +106,24 @@ public class DefaultRetryPolicyIT {
   private String logPrefix;
 
   private final QueryCounter counter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter((l) -> l.getQuery().equals(queryStr))
           .build();
 
-  @Before
+  @BeforeEach
   public void setup() {
     logger = (Logger) LoggerFactory.getLogger(DefaultRetryPolicy.class);
     oldLevel = logger.getLevel();
     logger.setLevel(Level.TRACE);
     logger.addAppender(appender);
     // the log prefix we expect in retry logging messages.
-    logPrefix = sessionRule.session().getName() + "|default";
+    logPrefix = sessionExtension.session().getName() + "|default";
     // clear activity logs and primes between tests since simulacron instance is shared.
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
     logger.setLevel(oldLevel);
@@ -132,14 +132,14 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_not_retry_on_read_timeout_when_data_present() {
     // given a node that will respond to query with a read timeout where data is present.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(readTimeout(LOCAL_QUORUM, 1, 3, true)));
 
     try {
       // when executing a query
-      sessionRule.session().execute(query);
+      sessionExtension.session().execute(query);
       fail("Expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then a read timeout exception is thrown
@@ -161,14 +161,14 @@ public class DefaultRetryPolicyIT {
     // given a node that will respond to a query with a read timeout where 2 out of 3 responses are
     // received.
     // in this case, digest requests succeeded, but not the data request.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(readTimeout(LOCAL_QUORUM, 2, 3, false)));
 
     try {
       // when executing a query
-      sessionRule.session().execute(query);
+      sessionExtension.session().execute(query);
       fail("Expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then a read timeout exception is thrown
@@ -190,14 +190,14 @@ public class DefaultRetryPolicyIT {
     // given a node that will respond to a query with a read timeout where 3 out of 3 responses are
     // received,
     // but data is not present.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(readTimeout(LOCAL_QUORUM, 3, 3, false)));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(query);
+      sessionExtension.session().execute(query);
       fail("Expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then a read timeout exception is thrown.
@@ -228,7 +228,7 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_retry_on_next_host_on_connection_error_if_idempotent() {
     // given a node that will close its connection as result of receiving a query.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(
@@ -236,18 +236,18 @@ public class DefaultRetryPolicyIT {
                 .then(closeConnection(DisconnectAction.Scope.CONNECTION, CloseType.DISCONNECT)));
 
     // when executing a query.
-    ResultSet result = sessionRule.session().execute(query);
+    ResultSet result = sessionExtension.session().execute(query);
     // then we should get a response, and the execution info on the result set indicates there was
     // an error on
     // the host that received the query.
     assertThat(result.getExecutionInfo().getErrors()).hasSize(1);
     Map.Entry<Node, Throwable> error = result.getExecutionInfo().getErrors().get(0);
     assertThat(error.getKey().getEndPoint().resolve())
-        .isEqualTo(SIMULACRON_RULE.cluster().node(0).inetSocketAddress());
+        .isEqualTo(SIMULACRON_EXTENSION.cluster().node(0).inetSocketAddress());
     assertThat(error.getValue()).isInstanceOf(ClosedConnectionException.class);
     // the host that returned the response should be node 1.
     assertThat(result.getExecutionInfo().getCoordinator().getEndPoint().resolve())
-        .isEqualTo(SIMULACRON_RULE.cluster().node(1).inetSocketAddress());
+        .isEqualTo(SIMULACRON_EXTENSION.cluster().node(1).inetSocketAddress());
 
     // should have been retried.
     counter.assertTotalCount(2);
@@ -263,7 +263,7 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_keep_retrying_on_next_host_on_connection_error() {
     // given a request for which every node will close its connection upon receiving it.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(queryStr)
@@ -271,7 +271,7 @@ public class DefaultRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(query);
+      sessionExtension.session().execute(query);
       fail("AllNodesFailedException expected");
     } catch (AllNodesFailedException ex) {
       // then an AllNodesFailedException should be raised indicating that all nodes failed the
@@ -295,7 +295,7 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_not_retry_on_connection_error_if_non_idempotent() {
     // given a node that will close its connection as result of receiving a query.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(
@@ -304,7 +304,7 @@ public class DefaultRetryPolicyIT {
 
     try {
       // when executing a non-idempotent query.
-      sessionRule
+      sessionExtension
           .session()
           .execute(SimpleStatement.builder(queryStr).setIdempotence(false).build());
       fail("ClosedConnectionException expected");
@@ -327,14 +327,14 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_retry_on_write_timeout_if_write_type_batch_log() {
     // given a node that will respond to query with a write timeout with write type of batch log.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(writeTimeout(LOCAL_QUORUM, 1, 3, BATCH_LOG)));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(queryStr);
+      sessionExtension.session().execute(queryStr);
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -366,27 +366,26 @@ public class DefaultRetryPolicyIT {
    * @return All WriteTypes that are not BATCH_LOG, on write timeout of these, the driver should not
    *     retry.
    */
-  @DataProvider
   public static Object[] nonBatchLogWriteTypes() {
     return Arrays.stream(com.datastax.oss.simulacron.common.codec.WriteType.values())
         .filter(wt -> wt != BATCH_LOG)
         .toArray();
   }
 
-  @UseDataProvider("nonBatchLogWriteTypes")
-  @Test
+  @MethodSource("nonBatchLogWriteTypes")
+  @ParameterizedTest
   public void should_not_retry_on_write_timeout_if_write_type_non_batch_log(
       com.datastax.oss.simulacron.common.codec.WriteType writeType) {
     // given a node that will respond to query with a write timeout with write type that is not
     // batch log.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(writeTimeout(LOCAL_QUORUM, 1, 3, writeType)));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(queryStr);
+      sessionExtension.session().execute(queryStr);
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -405,14 +404,14 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_not_retry_on_write_timeout_if_write_type_batch_log_but_non_idempotent() {
     // given a node that will respond to query with a write timeout with write type of batch log.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(when(queryStr).then(writeTimeout(LOCAL_QUORUM, 1, 3, BATCH_LOG)));
 
     try {
       // when executing a non-idempotent query.
-      sessionRule
+      sessionExtension
           .session()
           .execute(SimpleStatement.builder(queryStr).setIdempotence(false).build());
       fail("WriteTimeoutException expected");
@@ -434,21 +433,24 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_retry_on_next_host_on_unavailable() {
     // given a node that will respond to a query with an unavailable.
-    SIMULACRON_RULE.cluster().node(0).prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .node(0)
+        .prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
 
     // when executing a query.
-    ResultSet result = sessionRule.session().execute(queryStr);
+    ResultSet result = sessionExtension.session().execute(queryStr);
     // then we should get a response, and the execution info on the result set indicates there was
     // an error on
     // the host that received the query.
     assertThat(result.getExecutionInfo().getErrors()).hasSize(1);
     Map.Entry<Node, Throwable> error = result.getExecutionInfo().getErrors().get(0);
     assertThat(error.getKey().getEndPoint().resolve())
-        .isEqualTo(SIMULACRON_RULE.cluster().node(0).inetSocketAddress());
+        .isEqualTo(SIMULACRON_EXTENSION.cluster().node(0).inetSocketAddress());
     assertThat(error.getValue()).isInstanceOf(UnavailableException.class);
     // the host that returned the response should be node 1.
     assertThat(result.getExecutionInfo().getCoordinator().getEndPoint().resolve())
-        .isEqualTo(SIMULACRON_RULE.cluster().node(1).inetSocketAddress());
+        .isEqualTo(SIMULACRON_EXTENSION.cluster().node(1).inetSocketAddress());
 
     // should have been retried on another host.
     counter.assertTotalCount(2);
@@ -465,18 +467,24 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_only_retry_once_on_unavailable() {
     // given two nodes that will respond to a query with an unavailable.
-    SIMULACRON_RULE.cluster().node(0).prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
-    SIMULACRON_RULE.cluster().node(1).prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .node(0)
+        .prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .node(1)
+        .prime(when(queryStr).then(unavailable(LOCAL_QUORUM, 3, 0)));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(queryStr);
+      sessionExtension.session().execute(queryStr);
       fail("Expected an UnavailableException");
     } catch (UnavailableException ue) {
       // then we should get an unavailable exception with the host being node 1 (since it was second
       // tried).
       assertThat(ue.getCoordinator().getEndPoint().resolve())
-          .isEqualTo(SIMULACRON_RULE.cluster().node(1).inetSocketAddress());
+          .isEqualTo(SIMULACRON_EXTENSION.cluster().node(1).inetSocketAddress());
       assertThat(ue.getConsistencyLevel()).isEqualTo(DefaultConsistencyLevel.LOCAL_QUORUM);
       assertThat(ue.getRequired()).isEqualTo(3);
       assertThat(ue.getAlive()).isEqualTo(0);
@@ -490,11 +498,13 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_keep_retrying_on_next_host_on_error_response() {
     // given every node responding with a server error.
-    SIMULACRON_RULE.cluster().prime(when(queryStr).then(serverError("this is a server error")));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .prime(when(queryStr).then(serverError("this is a server error")));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(queryStr);
+      sessionExtension.session().execute(queryStr);
       fail("Expected an AllNodesFailedException");
     } catch (AllNodesFailedException e) {
       // then we should get an all nodes failed exception, indicating the query was tried each node.
@@ -520,11 +530,13 @@ public class DefaultRetryPolicyIT {
   @Test
   public void should_not_retry_on_next_host_on_error_response_if_non_idempotent() {
     // given every node responding with a server error.
-    SIMULACRON_RULE.cluster().prime(when(queryStr).then(serverError("this is a server error")));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .prime(when(queryStr).then(serverError("this is a server error")));
 
     try {
       // when executing a query that is not idempotent
-      sessionRule
+      sessionExtension
           .session()
           .execute(SimpleStatement.builder(queryStr).setIdempotence(false).build());
       fail("Expected a ServerError");

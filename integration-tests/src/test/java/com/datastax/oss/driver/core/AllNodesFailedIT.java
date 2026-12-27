@@ -33,28 +33,27 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.retry.RetryDecision;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.retry.DefaultRetryPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map.Entry;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class AllNodesFailedIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(2));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2));
 
   @Test
   public void should_report_multiple_errors_per_node() {
-    SIMULACRON_RULE.cluster().prime(when("SELECT foo").then(readTimeout(ONE, 0, 0, false)));
+    SIMULACRON_EXTENSION.cluster().prime(when("SELECT foo").then(readTimeout(ONE, 0, 0, false)));
     DriverConfigLoader loader =
         SessionUtils.configLoaderBuilder()
             .withClass(DefaultDriverOption.RETRY_POLICY_CLASS, MultipleRetryPolicy.class)
@@ -63,7 +62,7 @@ public class AllNodesFailedIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.baseBuilder()
-                .addContactEndPoints(SIMULACRON_RULE.getContactPoints())
+                .addContactEndPoints(SIMULACRON_EXTENSION.getContactPoints())
                 .withConfigLoader(loader)
                 .build()) {
       // when executing a query.

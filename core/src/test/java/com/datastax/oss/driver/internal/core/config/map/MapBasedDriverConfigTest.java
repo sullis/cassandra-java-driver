@@ -25,7 +25,7 @@ import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.config.OptionsMap;
 import com.datastax.oss.driver.internal.core.config.MockOptions;
 import com.datastax.oss.driver.internal.core.config.MockTypedOptions;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class MapBasedDriverConfigTest {
 

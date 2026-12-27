@@ -23,23 +23,31 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
+import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class SchemaAgreementIT {
 
-  private static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withNodes(3).build();
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withNodes(3).build();
+
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
@@ -52,44 +60,41 @@ public class SchemaAgreementIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final RuleChain CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @Rule public TestName name = new TestName();
+  public String name;
 
   @Test
   public void should_succeed_when_all_nodes_agree() {
     ResultSet result = createTable();
 
     assertThat(result.getExecutionInfo().isSchemaInAgreement()).isTrue();
-    assertThat(SESSION_RULE.session().checkSchemaAgreement()).isTrue();
+    assertThat(SESSION_EXTENSION.session().checkSchemaAgreement()).isTrue();
   }
 
   @Test
   public void should_fail_on_timeout() {
-    CCM_RULE.getCcmBridge().pause(2);
+    CCM_EXTENSION.getCcmBridge().pause(2);
     try {
       // Can't possibly agree since one node is paused.
       ResultSet result = createTable();
 
       assertThat(result.getExecutionInfo().isSchemaInAgreement()).isFalse();
-      assertThat(SESSION_RULE.session().checkSchemaAgreement()).isFalse();
+      assertThat(SESSION_EXTENSION.session().checkSchemaAgreement()).isFalse();
     } finally {
-      CCM_RULE.getCcmBridge().resume(2);
+      CCM_EXTENSION.getCcmBridge().resume(2);
     }
   }
 
   @Test
   public void should_agree_when_up_nodes_agree() {
-    CCM_RULE.getCcmBridge().stop(2);
+    CCM_EXTENSION.getCcmBridge().stop(2);
     try {
       // Should agree since up hosts should agree.
       ResultSet result = createTable();
 
       assertThat(result.getExecutionInfo().isSchemaInAgreement()).isTrue();
-      assertThat(SESSION_RULE.session().checkSchemaAgreement()).isTrue();
+      assertThat(SESSION_EXTENSION.session().checkSchemaAgreement()).isTrue();
     } finally {
-      CCM_RULE.getCcmBridge().start(2);
+      CCM_EXTENSION.getCcmBridge().start(2);
     }
   }
 
@@ -101,7 +106,8 @@ public class SchemaAgreementIT {
             .withDuration(
                 DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT, Duration.ofSeconds(0))
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, SESSION_RULE.keyspace(), loader)) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, SESSION_EXTENSION.keyspace(), loader)) {
       ResultSet result = createTable(session);
 
       // Should not agree because schema metadata is disabled
@@ -111,16 +117,24 @@ public class SchemaAgreementIT {
   }
 
   private ResultSet createTable() {
-    return createTable(SESSION_RULE.session());
+    return createTable(SESSION_EXTENSION.session());
   }
 
   private final AtomicInteger tableCounter = new AtomicInteger();
 
   private ResultSet createTable(CqlSession session) {
-    String tableName = name.getMethodName();
+    String tableName = name;
     if (tableName.length() > 48) {
       tableName = tableName.substring(0, 44) + tableCounter.getAndIncrement();
     }
     return session.execute(String.format("CREATE TABLE %s (k int primary key, v int)", tableName));
+  }
+
+  @BeforeEach
+  public void setup(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
+    }
   }
 }

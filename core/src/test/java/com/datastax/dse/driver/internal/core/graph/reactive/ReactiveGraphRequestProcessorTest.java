@@ -26,7 +26,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.graph.GraphStatement;
 import com.datastax.dse.driver.api.core.graph.ScriptGraphStatement;
@@ -42,12 +41,13 @@ import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.cql.PoolBehavior;
 import com.datastax.oss.driver.internal.core.session.DefaultSession;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.reactivex.Flowable;
 import java.io.IOException;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 public class ReactiveGraphRequestProcessorTest extends ContinuousCqlRequestHandlerTestBase {
@@ -55,7 +55,7 @@ public class ReactiveGraphRequestProcessorTest extends ContinuousCqlRequestHandl
   private GraphRequestAsyncProcessor asyncProcessor;
   private GraphSupportChecker graphSupportChecker;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     DefaultDriverContext context = mock(DefaultDriverContext.class);
     graphSupportChecker = mock(GraphSupportChecker.class);
@@ -85,10 +85,9 @@ public class ReactiveGraphRequestProcessorTest extends ContinuousCqlRequestHandl
     }
   }
 
-  @Test
-  @UseDataProvider(
-      value = "allDseProtocolVersionsAndSupportedGraphProtocols",
-      location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersionsAndSupportedGraphProtocols")
   public void should_complete_single_page_result(
       DseProtocolVersion version, GraphProtocol graphProtocol) throws IOException {
     when(graphSupportChecker.isPagingEnabled(any(), any())).thenReturn(false);
@@ -130,10 +129,9 @@ public class ReactiveGraphRequestProcessorTest extends ContinuousCqlRequestHandl
     }
   }
 
-  @Test
-  @UseDataProvider(
-      value = "allDseProtocolVersionsAndSupportedGraphProtocols",
-      location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersionsAndSupportedGraphProtocols")
   public void should_complete_multi_page_result(
       DseProtocolVersion version, GraphProtocol graphProtocol) throws IOException {
     when(graphSupportChecker.isPagingEnabled(any(), any())).thenReturn(true);

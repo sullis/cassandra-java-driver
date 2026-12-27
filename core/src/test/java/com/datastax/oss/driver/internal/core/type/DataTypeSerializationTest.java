@@ -25,7 +25,7 @@ import com.datastax.oss.driver.api.core.type.DataTypes;
 import com.datastax.oss.driver.api.core.type.TupleType;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
 import com.datastax.oss.driver.internal.SerializationHelper;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DataTypeSerializationTest {
 

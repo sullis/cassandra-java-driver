@@ -28,23 +28,21 @@ import com.datastax.oss.driver.api.core.cql.DefaultBatchType;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import java.util.Iterator;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class AsyncResultSetIT {
 
   private static final int PAGE_SIZE = 100;
@@ -52,35 +50,35 @@ public class AsyncResultSetIT {
   private static final String PARTITION_KEY1 = "part";
   private static final String PARTITION_KEY2 = "part2";
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, PAGE_SIZE)
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
     // create table and load data across two partitions so we can test paging across tokens.
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          SESSION_RULE
-              .session()
-              .execute(
-                  SimpleStatement.builder(
-                          "CREATE TABLE IF NOT EXISTS test (k0 text, k1 int, v int, PRIMARY KEY(k0, k1))")
-                      .setExecutionProfile(SESSION_RULE.slowProfile())
-                      .build());
-        });
+        () ->
+            SESSION_EXTENSION
+                .session()
+                .execute(
+                    SimpleStatement.builder(
+                            "CREATE TABLE IF NOT EXISTS test (k0 text, k1 int, v int, PRIMARY KEY(k0, k1))")
+                        .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+                        .build()));
 
     PreparedStatement prepared =
-        SESSION_RULE.session().prepare("INSERT INTO test (k0, k1, v) VALUES (?, ?, ?)");
+        SESSION_EXTENSION.session().prepare("INSERT INTO test (k0, k1, v) VALUES (?, ?, ?)");
 
     BatchStatementBuilder batchPart1 = BatchStatement.builder(DefaultBatchType.UNLOGGED);
     BatchStatementBuilder batchPart2 = BatchStatement.builder(DefaultBatchType.UNLOGGED);
@@ -90,12 +88,12 @@ public class AsyncResultSetIT {
           prepared.bind(PARTITION_KEY2, i + ROWS_PER_PARTITION, i + ROWS_PER_PARTITION));
     }
 
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
-        .execute(batchPart1.setExecutionProfile(SESSION_RULE.slowProfile()).build());
-    SESSION_RULE
+        .execute(batchPart1.setExecutionProfile(SESSION_EXTENSION.slowProfile()).build());
+    SESSION_EXTENSION
         .session()
-        .execute(batchPart2.setExecutionProfile(SESSION_RULE.slowProfile()).build());
+        .execute(batchPart2.setExecutionProfile(SESSION_EXTENSION.slowProfile()).build());
   }
 
   @Test
@@ -103,7 +101,7 @@ public class AsyncResultSetIT {
     // very basic test that just ensures that iterating over an AsyncResultSet only visits the first
     // page.
     CompletionStage<AsyncResultSet> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync(
                 SimpleStatement.builder("SELECT * FROM test where k0 = ?")
@@ -129,7 +127,7 @@ public class AsyncResultSetIT {
   public void should_iterate_over_all_pages_asynchronously_single_partition() throws Exception {
     // Validates async paging behavior over single partition.
     CompletionStage<PageStatistics> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync(
                 SimpleStatement.builder("SELECT * FROM test where k0 = ?")
@@ -147,7 +145,7 @@ public class AsyncResultSetIT {
   public void should_iterate_over_all_pages_asynchronously_cross_partition() throws Exception {
     // Validates async paging behavior over a range query.
     CompletionStage<PageStatistics> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync("SELECT * FROM test")
             .thenCompose(new AsyncResultSetConsumingFunction());

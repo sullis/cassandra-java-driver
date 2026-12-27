@@ -26,21 +26,19 @@ import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import java.util.function.Function;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
 // Use next version -- not sure if it will be in by then, but as a reminder to check
 @BackendRequirement(
@@ -49,23 +47,25 @@ import org.junit.rules.TestRule;
     description = "Feature not available in DSE yet")
 public class NowInSecondsIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void setup() {
     for (String statement :
         ImmutableList.of(
             "DROP TABLE IF EXISTS test", "CREATE TABLE test(k int PRIMARY KEY, v int)")) {
-      SESSION_RULE
+      SESSION_EXTENSION
           .session()
           .execute(
               SimpleStatement.newInstance(statement)
-                  .setExecutionProfile(SESSION_RULE.slowProfile()));
+                  .setExecutionProfile(SESSION_EXTENSION.slowProfile()));
     }
   }
 
@@ -78,7 +78,7 @@ public class NowInSecondsIT {
   public void should_use_now_in_seconds_with_bound_statement() {
     should_use_now_in_seconds(
         queryString -> {
-          PreparedStatement preparedStatement = SESSION_RULE.session().prepare(queryString);
+          PreparedStatement preparedStatement = SESSION_EXTENSION.session().prepare(queryString);
           return preparedStatement.bind();
         });
   }
@@ -92,7 +92,7 @@ public class NowInSecondsIT {
 
   private <StatementT extends Statement<StatementT>> void should_use_now_in_seconds(
       Function<String, StatementT> buildWriteStatement) {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     // Given
     StatementT writeStatement =

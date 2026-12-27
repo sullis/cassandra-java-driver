@@ -15,27 +15,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.datastax.dse.driver;
+package com.datastax.oss.driver.internal.osgi.support;
 
-import static org.assertj.core.api.Assertions.fail;
-
-import org.junit.runner.Description;
-import org.junit.runner.notification.RunListener;
+import java.io.Serializable;
 
 /**
- * Common parent of all driver tests, to store common configuration and perform sanity checks.
+ * A check of the application's {@code MailboxService}, given as a method reference to a public
+ * static method of a class in the {@code checks} package, for example {@code
+ * DefaultServiceChecks::checkService}.
  *
- * @see "maven-surefire-plugin configuration in pom.xml"
+ * <p>It is serializable because {@link OsgiContainerExtension#runCheck(ServiceCheck)} reads which
+ * method it refers to, and calls that method from the classes of the OSGi bundles.
  */
-public class DriverRunListener extends RunListener {
+@FunctionalInterface
+public interface ServiceCheck<ServiceT> extends Serializable {
 
-  @Override
-  public void testFinished(Description description) throws Exception {
-    // If a test interrupted the main thread silently, this can make later tests fail. Instead, we
-    // fail the test and clear the interrupt status.
-    // Note: Thread.interrupted() also clears the flag, which is what we want.
-    if (Thread.interrupted()) {
-      fail(description.getMethodName() + " interrupted the main thread");
-    }
-  }
+  void check(ServiceT service) throws Exception;
 }

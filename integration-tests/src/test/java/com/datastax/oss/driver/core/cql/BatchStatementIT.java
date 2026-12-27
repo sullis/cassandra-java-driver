@@ -33,38 +33,45 @@ import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import java.lang.reflect.Method;
 import java.util.Iterator;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class BatchStatementIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @Rule public TestName name = new TestName();
+  public String name;
 
   private static final int batchCount = 100;
 
-  @Before
-  public void createTable() {
+  @BeforeEach
+  public void createTable(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
+    }
     String[] schemaStatements =
         new String[] {
           "CREATE TABLE test (k0 text, k1 int, v int, PRIMARY KEY (k0, k1))",
@@ -76,11 +83,11 @@ public class BatchStatementIT {
     SchemaChangeSynchronizer.withLock(
         () -> {
           for (String schemaStatement : schemaStatements) {
-            sessionRule
+            sessionExtension
                 .session()
                 .execute(
                     SimpleStatement.newInstance(schemaStatement)
-                        .setExecutionProfile(sessionRule.slowProfile()));
+                        .setExecutionProfile(sessionExtension.slowProfile()));
           }
         });
   }
@@ -92,15 +99,14 @@ public class BatchStatementIT {
     for (int i = 0; i < batchCount; i++) {
       SimpleStatement insert =
           SimpleStatement.builder(
-                  String.format(
-                      "INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name.getMethodName()))
+                  String.format("INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name))
               .addPositionalValues(i, i + 1)
               .build();
       builder.addStatement(insert);
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     verifyBatchInsert();
   }
@@ -112,17 +118,16 @@ public class BatchStatementIT {
     BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.UNLOGGED);
     SimpleStatement insert =
         SimpleStatement.builder(
-                String.format(
-                    "INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name.getMethodName()))
+                String.format("INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name))
             .build();
-    PreparedStatement preparedStatement = sessionRule.session().prepare(insert);
+    PreparedStatement preparedStatement = sessionExtension.session().prepare(insert);
 
     for (int i = 0; i < batchCount; i++) {
       builder.addStatement(preparedStatement.bind(i, i + 1));
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     verifyBatchInsert();
   }
@@ -135,17 +140,16 @@ public class BatchStatementIT {
     BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.UNLOGGED);
     SimpleStatement insert =
         SimpleStatement.builder(
-                String.format(
-                    "INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name.getMethodName()))
+                String.format("INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name))
             .build();
-    PreparedStatement preparedStatement = sessionRule.session().prepare(insert);
+    PreparedStatement preparedStatement = sessionExtension.session().prepare(insert);
 
     for (int i = 0; i < batchCount; i++) {
       builder.addStatement(preparedStatement.bind(i, i + 1));
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     verifyBatchInsert();
 
@@ -159,14 +163,12 @@ public class BatchStatementIT {
       builder.addStatement(boundStatement);
     }
 
-    sessionRule.session().execute(builder2.build());
+    sessionExtension.session().execute(builder2.build());
 
     Statement<?> select =
-        SimpleStatement.builder("SELECT * from test where k0 = ?")
-            .addPositionalValue(name.getMethodName())
-            .build();
+        SimpleStatement.builder("SELECT * from test where k0 = ?").addPositionalValue(name).build();
 
-    ResultSet result = sessionRule.session().execute(select);
+    ResultSet result = sessionExtension.session().execute(select);
 
     List<Row> rows = result.all();
     assertThat(rows).hasSize(100);
@@ -174,7 +176,7 @@ public class BatchStatementIT {
     Iterator<Row> iterator = rows.iterator();
     for (int i = 0; i < batchCount; i++) {
       Row row = iterator.next();
-      assertThat(row.getString("k0")).isEqualTo(name.getMethodName());
+      assertThat(row.getString("k0")).isEqualTo(name);
       assertThat(row.getInt("k1")).isEqualTo(i);
       // value should be from first insert (i + 1) if at row divisble by 20, otherwise second.
       int expectedValue = i % 20 == 0 ? i + 1 : i + 2;
@@ -190,20 +192,20 @@ public class BatchStatementIT {
     // variable values.
     BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.UNLOGGED);
     PreparedStatement preparedStatement =
-        sessionRule.session().prepare("INSERT INTO test (k0, k1, v) values (:k0, :k1, :v)");
+        sessionExtension.session().prepare("INSERT INTO test (k0, k1, v) values (:k0, :k1, :v)");
 
     for (int i = 0; i < batchCount; i++) {
       builder.addStatement(
           preparedStatement
               .boundStatementBuilder()
-              .setString("k0", name.getMethodName())
+              .setString("k0", name)
               .setInt("k1", i)
               .setInt("v", i + 1)
               .build());
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     verifyBatchInsert();
   }
@@ -214,17 +216,15 @@ public class BatchStatementIT {
     BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.UNLOGGED);
     SimpleStatement insert =
         SimpleStatement.builder(
-                String.format(
-                    "INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name.getMethodName()))
+                String.format("INSERT INTO test (k0, k1, v) values ('%s', ? , ?)", name))
             .build();
-    PreparedStatement preparedStatement = sessionRule.session().prepare(insert);
+    PreparedStatement preparedStatement = sessionExtension.session().prepare(insert);
 
     for (int i = 0; i < batchCount; i++) {
       if (i % 2 == 1) {
         SimpleStatement simpleInsert =
             SimpleStatement.builder(
-                    String.format(
-                        "INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name.getMethodName()))
+                    String.format("INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name))
                 .addPositionalValues(i, i + 1)
                 .build();
         builder.addStatement(simpleInsert);
@@ -234,7 +234,7 @@ public class BatchStatementIT {
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     verifyBatchInsert();
   }
@@ -246,23 +246,22 @@ public class BatchStatementIT {
     SimpleStatement insert =
         SimpleStatement.builder(
                 String.format(
-                    "INSERT INTO test (k0, k1, v) values ('%s', ? , ?) IF NOT EXISTS",
-                    name.getMethodName()))
+                    "INSERT INTO test (k0, k1, v) values ('%s', ? , ?) IF NOT EXISTS", name))
             .build();
-    PreparedStatement preparedStatement = sessionRule.session().prepare(insert);
+    PreparedStatement preparedStatement = sessionExtension.session().prepare(insert);
 
     for (int i = 0; i < batchCount; i++) {
       builder.addStatement(preparedStatement.bind(i, i + 1));
     }
 
     BatchStatement batchStatement = builder.build();
-    ResultSet result = sessionRule.session().execute(batchStatement);
+    ResultSet result = sessionExtension.session().execute(batchStatement);
     assertThat(result.wasApplied()).isTrue();
 
     verifyBatchInsert();
 
     // re execute same batch and ensure wasn't applied.
-    result = sessionRule.session().execute(batchStatement);
+    result = sessionExtension.session().execute(batchStatement);
     assertThat(result.wasApplied()).isFalse();
   }
 
@@ -274,23 +273,19 @@ public class BatchStatementIT {
     for (int i = 1; i <= 3; i++) {
       SimpleStatement insert =
           SimpleStatement.builder(
-                  String.format(
-                      "UPDATE counter%d set c = c + %d where k0 = '%s'",
-                      i, i, name.getMethodName()))
+                  String.format("UPDATE counter%d set c = c + %d where k0 = '%s'", i, i, name))
               .build();
       builder.addStatement(insert);
     }
 
     BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+    sessionExtension.session().execute(batchStatement);
 
     for (int i = 1; i <= 3; i++) {
       ResultSet result =
-          sessionRule
+          sessionExtension
               .session()
-              .execute(
-                  String.format(
-                      "SELECT c from counter%d where k0 = '%s'", i, name.getMethodName()));
+              .execute(String.format("SELECT c from counter%d where k0 = '%s'", i, name));
 
       List<Row> rows = result.all();
       assertThat(rows).hasSize(1);
@@ -300,50 +295,56 @@ public class BatchStatementIT {
     }
   }
 
-  @Test(expected = InvalidQueryException.class)
+  @Test
   public void should_fail_logged_batch_with_counter_increment() {
-    // should not be able to do counter inserts in a unlogged batch.
-    BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.LOGGED);
+    assertThatThrownBy(
+            () -> {
+              // should not be able to do counter inserts in a unlogged batch.
+              BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.LOGGED);
 
-    for (int i = 1; i <= 3; i++) {
-      SimpleStatement insert =
-          SimpleStatement.builder(
-                  String.format(
-                      "UPDATE counter%d set c = c + %d where k0 = '%s'",
-                      i, i, name.getMethodName()))
-              .build();
-      builder.addStatement(insert);
-    }
+              for (int i = 1; i <= 3; i++) {
+                SimpleStatement insert =
+                    SimpleStatement.builder(
+                            String.format(
+                                "UPDATE counter%d set c = c + %d where k0 = '%s'", i, i, name))
+                        .build();
+                builder.addStatement(insert);
+              }
 
-    BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+              BatchStatement batchStatement = builder.build();
+              sessionExtension.session().execute(batchStatement);
+            })
+        .isInstanceOf(InvalidQueryException.class);
   }
 
-  @Test(expected = InvalidQueryException.class)
+  @Test
   public void should_fail_counter_batch_with_non_counter_increment() {
-    // should not be able to do a counter batch if it contains a non-counter increment statement.
-    BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.COUNTER);
+    assertThatThrownBy(
+            () -> {
+              // should not be able to do a counter batch if it contains a non-counter increment
+              // statement.
+              BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.COUNTER);
 
-    for (int i = 1; i <= 3; i++) {
-      SimpleStatement insert =
-          SimpleStatement.builder(
-                  String.format(
-                      "UPDATE counter%d set c = c + %d where k0 = '%s'",
-                      i, i, name.getMethodName()))
-              .build();
-      builder.addStatement(insert);
-    }
-    // add a non-counter increment statement.
-    SimpleStatement simpleInsert =
-        SimpleStatement.builder(
-                String.format(
-                    "INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name.getMethodName()))
-            .addPositionalValues(1, 2)
-            .build();
-    builder.addStatement(simpleInsert);
+              for (int i = 1; i <= 3; i++) {
+                SimpleStatement insert =
+                    SimpleStatement.builder(
+                            String.format(
+                                "UPDATE counter%d set c = c + %d where k0 = '%s'", i, i, name))
+                        .build();
+                builder.addStatement(insert);
+              }
+              // add a non-counter increment statement.
+              SimpleStatement simpleInsert =
+                  SimpleStatement.builder(
+                          String.format("INSERT INTO test (k0, k1, v) values ('%s', ?, ?)", name))
+                      .addPositionalValues(1, 2)
+                      .build();
+              builder.addStatement(simpleInsert);
 
-    BatchStatement batchStatement = builder.build();
-    sessionRule.session().execute(batchStatement);
+              BatchStatement batchStatement = builder.build();
+              sessionExtension.session().execute(batchStatement);
+            })
+        .isInstanceOf(InvalidQueryException.class);
   }
 
   @Test
@@ -353,25 +354,20 @@ public class BatchStatementIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.PROTOCOL_VERSION, "V3")
             .build();
-    try (CqlSession v3Session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession v3Session = SessionUtils.newSession(ccmExtension, loader)) {
       // Intentionally use fully qualified table here to avoid warnings as these are not supported
       // by v3 protocol version, see JAVA-3068
       PreparedStatement prepared =
           v3Session.prepare(
               String.format(
-                  "INSERT INTO %s.test (k0, k1, v) values (?, ?, ?)", sessionRule.keyspace()));
+                  "INSERT INTO %s.test (k0, k1, v) values (?, ?, ?)", sessionExtension.keyspace()));
 
       BatchStatementBuilder builder = BatchStatement.builder(DefaultBatchType.LOGGED);
       builder.addStatements(
           // All set => OK
-          prepared.bind(name.getMethodName(), 1, 1),
+          prepared.bind(name, 1, 1),
           // One variable unset => should fail
-          prepared
-              .boundStatementBuilder()
-              .setString(0, name.getMethodName())
-              .setInt(1, 2)
-              .unset(2)
-              .build());
+          prepared.boundStatementBuilder().setString(0, name).setInt(1, 2).unset(2).build());
 
       assertThatThrownBy(() -> v3Session.execute(builder.build()))
           .isInstanceOf(IllegalStateException.class)
@@ -382,11 +378,9 @@ public class BatchStatementIT {
   private void verifyBatchInsert() {
     // validate data inserted by the batch.
     Statement<?> select =
-        SimpleStatement.builder("SELECT * from test where k0 = ?")
-            .addPositionalValue(name.getMethodName())
-            .build();
+        SimpleStatement.builder("SELECT * from test where k0 = ?").addPositionalValue(name).build();
 
-    ResultSet result = sessionRule.session().execute(select);
+    ResultSet result = sessionExtension.session().execute(select);
 
     List<Row> rows = result.all();
     assertThat(rows).hasSize(100);
@@ -394,7 +388,7 @@ public class BatchStatementIT {
     Iterator<Row> iterator = rows.iterator();
     for (int i = 0; i < batchCount; i++) {
       Row row = iterator.next();
-      assertThat(row.getString("k0")).isEqualTo(name.getMethodName());
+      assertThat(row.getString("k0")).isEqualTo(name);
       assertThat(row.getInt("k1")).isEqualTo(i);
       assertThat(row.getInt("v")).isEqualTo(i + 1);
     }

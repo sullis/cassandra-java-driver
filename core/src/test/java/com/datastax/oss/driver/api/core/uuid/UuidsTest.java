@@ -22,9 +22,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,10 +36,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class UuidsTest {
 
   @Test
@@ -145,8 +142,8 @@ public class UuidsTest {
     assertThat(generated).hasSize(10 * 10_000);
   }
 
-  @Test
-  @UseDataProvider("byteArrayNames")
+  @ParameterizedTest
+  @MethodSource("byteArrayNames")
   public void should_generate_name_based_uuid_from_namespace_and_byte_array(
       UUID namespace, byte[] name) throws NoSuchAlgorithmException {
     // when
@@ -157,15 +154,14 @@ public class UuidsTest {
     assertUuid(namespace, name, 3, actual);
   }
 
-  @DataProvider
   public static Object[][] byteArrayNames() {
     return new Object[][] {
       {Uuids.NAMESPACE_DNS, new byte[] {}}, {Uuids.NAMESPACE_URL, new byte[] {1, 2, 3, 4}},
     };
   }
 
-  @Test
-  @UseDataProvider("byteArrayNamesWithVersions")
+  @ParameterizedTest
+  @MethodSource("byteArrayNamesWithVersions")
   public void should_generate_name_based_uuid_from_namespace_byte_array_and_version(
       UUID namespace, byte[] name, int version) throws NoSuchAlgorithmException {
     // when
@@ -176,7 +172,6 @@ public class UuidsTest {
     assertUuid(namespace, name, version, actual);
   }
 
-  @DataProvider
   public static Object[][] byteArrayNamesWithVersions() {
     return new Object[][] {
       {Uuids.NAMESPACE_DNS, new byte[] {}, 3},
@@ -186,8 +181,8 @@ public class UuidsTest {
     };
   }
 
-  @Test
-  @UseDataProvider("stringNames")
+  @ParameterizedTest
+  @MethodSource("stringNames")
   public void should_generate_name_based_uuid_from_namespace_and_string(UUID namespace, String name)
       throws NoSuchAlgorithmException {
     // when
@@ -198,15 +193,14 @@ public class UuidsTest {
     assertUuid(namespace, name, 3, actual);
   }
 
-  @DataProvider
   public static Object[][] stringNames() {
     return new Object[][] {
       {Uuids.NAMESPACE_DNS, ""}, {Uuids.NAMESPACE_URL, "Hello world!"}, {Uuids.NAMESPACE_OID, "你好"},
     };
   }
 
-  @Test
-  @UseDataProvider("stringNamesWithVersions")
+  @ParameterizedTest
+  @MethodSource("stringNamesWithVersions")
   public void should_generate_name_based_uuid_from_namespace_string_and_version(
       UUID namespace, String name, int version) throws NoSuchAlgorithmException {
     // when
@@ -217,7 +211,6 @@ public class UuidsTest {
     assertUuid(namespace, name, version, actual);
   }
 
-  @DataProvider
   public static Object[][] stringNamesWithVersions() {
     return new Object[][] {
       {Uuids.NAMESPACE_DNS, "", 3},
@@ -229,8 +222,8 @@ public class UuidsTest {
     };
   }
 
-  @Test
-  @UseDataProvider("concatenatedData")
+  @ParameterizedTest
+  @MethodSource("concatenatedData")
   public void should_generate_name_based_uuid_from_concatenated_data(byte[] namespaceAndName)
       throws NoSuchAlgorithmException {
     // when
@@ -241,7 +234,6 @@ public class UuidsTest {
     assertUuid(namespaceAndName, 3, actual);
   }
 
-  @DataProvider
   public static Object[][] concatenatedData() {
     return new Object[][] {
       {concat(Uuids.NAMESPACE_DNS, new byte[] {})},
@@ -249,8 +241,8 @@ public class UuidsTest {
     };
   }
 
-  @Test
-  @UseDataProvider("concatenatedDataWithVersions")
+  @ParameterizedTest
+  @MethodSource("concatenatedDataWithVersions")
   public void should_generate_name_based_uuid_from_concatenated_data_and_version(
       byte[] namespaceAndName, int version) throws NoSuchAlgorithmException {
     // when
@@ -261,7 +253,6 @@ public class UuidsTest {
     assertUuid(namespaceAndName, version, actual);
   }
 
-  @DataProvider
   public static Object[][] concatenatedDataWithVersions() {
     return new Object[][] {
       {concat(Uuids.NAMESPACE_DNS, new byte[] {}), 3},

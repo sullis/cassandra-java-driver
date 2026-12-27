@@ -29,20 +29,16 @@ import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.codec.registry.CodecRegistry;
 import com.datastax.oss.driver.internal.core.type.DefaultVectorType;
 import com.datastax.oss.protocol.internal.util.Bytes;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
 import java.time.LocalTime;
 import java.util.HashMap;
 import org.apache.commons.lang3.ArrayUtils;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class VectorCodecTest {
 
-  @DataProvider
   public static Object[] dataProvider() {
     HashMap<Integer, String> map1 = new HashMap<>();
     map1.put(1, "a");
@@ -106,16 +102,16 @@ public class VectorCodecTest {
     };
   }
 
-  @UseDataProvider("dataProvider")
-  @Test
+  @MethodSource("dataProvider")
+  @ParameterizedTest
   public void should_encode(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     CqlVector<Object> vector = CqlVector.newInstance(testData.getValues());
     assertThat(codec.encode(vector, ProtocolVersion.DEFAULT)).isEqualTo(testData.getBytes());
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_throw_on_encode_with_too_few_elements(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThatThrownBy(
@@ -125,8 +121,8 @@ public class VectorCodecTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_throw_on_encode_with_too_many_elements(TestDataContainer testData) {
     Object[] doubled = ArrayUtils.addAll(testData.getValues(), testData.getValues());
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
@@ -134,16 +130,16 @@ public class VectorCodecTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_decode(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.decode(testData.getBytes(), ProtocolVersion.DEFAULT))
         .isEqualTo(CqlVector.newInstance(testData.getValues()));
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_throw_on_decode_if_too_few_bytes(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     int lastIndex = testData.getBytes().remaining() - 1;
@@ -155,8 +151,8 @@ public class VectorCodecTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_throw_on_decode_if_too_many_bytes(TestDataContainer testData) {
     ByteBuffer doubled = ByteBuffer.allocate(testData.getBytes().remaining() * 2);
     doubled.put(testData.getBytes().duplicate()).put(testData.getBytes().duplicate()).flip();
@@ -165,32 +161,32 @@ public class VectorCodecTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_format(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     CqlVector<Object> vector = CqlVector.newInstance(testData.getValues());
     assertThat(codec.format(vector)).isEqualTo(testData.getFormatted());
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_parse(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.parse(testData.getFormatted()))
         .isEqualTo(CqlVector.newInstance(testData.getValues()));
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_accept_data_type(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.accepts(new DefaultVectorType(testData.getDataType(), 2))).isTrue();
     assertThat(codec.accepts(new DefaultVectorType(DataTypes.custom("non-existent"), 2))).isFalse();
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_accept_vector_type_correct_dimension_only(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.accepts(new DefaultVectorType(testData.getDataType(), 0))).isFalse();
@@ -198,23 +194,23 @@ public class VectorCodecTest {
     assertThat(codec.accepts(new DefaultVectorType(testData.getDataType(), 3))).isFalse();
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_accept_generic_type(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.accepts(codec.getJavaType())).isTrue();
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_accept_raw_type(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     assertThat(codec.accepts(CqlVector.class)).isTrue();
     assertThat(codec.accepts(Integer.class)).isFalse();
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_accept_object(TestDataContainer testData) {
     TypeCodec<CqlVector<Object>> codec = getCodec(testData.getDataType());
     CqlVector<?> vector = CqlVector.newInstance(testData.getValues());

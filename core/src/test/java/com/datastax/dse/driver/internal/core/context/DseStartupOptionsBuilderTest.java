@@ -34,15 +34,13 @@ import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.context.StartupOptionsBuilder;
 import com.datastax.oss.protocol.internal.request.Startup;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 
-@RunWith(DataProviderRunner.class)
 public class DseStartupOptionsBuilderTest {
 
   private DefaultDriverContext driverContext;
@@ -52,7 +50,7 @@ public class DseStartupOptionsBuilderTest {
   @Mock private DriverConfig driverConfig;
   @Mock private DriverExecutionProfile defaultProfile;
 
-  @Before
+  @BeforeEach
   public void before() {
     initMocks(this);
     when(configLoader.getInitialConfig()).thenReturn(driverConfig);
@@ -92,8 +90,8 @@ public class DseStartupOptionsBuilderTest {
     assertDefaultStartupOptions(startup);
   }
 
-  @Test
-  @DataProvider({"lz4", "snappy"})
+  @ParameterizedTest
+  @CsvSource({"lz4", "snappy"})
   public void should_build_startup_options_with_compression(String compression) {
     when(defaultProfile.getString(DefaultDriverOption.PROTOCOL_COMPRESSION, "none"))
         .thenReturn(compression);

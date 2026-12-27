@@ -31,11 +31,11 @@ import com.datastax.oss.protocol.internal.ProtocolConstants;
 import com.datastax.oss.protocol.internal.request.Options;
 import com.datastax.oss.protocol.internal.response.Error;
 import com.datastax.oss.protocol.internal.response.Ready;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class ChannelFactoryProtocolNegotiationTest extends ChannelFactoryTestBase {
 
@@ -60,8 +60,8 @@ public class ChannelFactoryProtocolNegotiationTest extends ChannelFactoryTestBas
     assertThat(factory.protocolVersion).isEqualTo(DefaultProtocolVersion.V4);
   }
 
-  @Test
-  @UseDataProvider("unsupportedProtocolCodes")
+  @ParameterizedTest
+  @MethodSource("unsupportedProtocolCodes")
   public void should_fail_if_version_specified_and_not_supported_by_server(int errorCode) {
     // Given
     when(defaultProfile.isDefined(DefaultDriverOption.PROTOCOL_VERSION)).thenReturn(true);
@@ -163,8 +163,8 @@ public class ChannelFactoryProtocolNegotiationTest extends ChannelFactoryTestBas
     assertThat(factory.protocolVersion).isEqualTo(DefaultProtocolVersion.V4);
   }
 
-  @Test
-  @UseDataProvider("unsupportedProtocolCodes")
+  @ParameterizedTest
+  @MethodSource("unsupportedProtocolCodes")
   public void should_negotiate_if_version_not_specified_and_server_supports_legacy(int errorCode) {
     // Given
     when(defaultProfile.isDefined(DefaultDriverOption.PROTOCOL_VERSION)).thenReturn(false);
@@ -205,8 +205,8 @@ public class ChannelFactoryProtocolNegotiationTest extends ChannelFactoryTestBas
     assertThat(factory.protocolVersion).isEqualTo(DefaultProtocolVersion.V3);
   }
 
-  @Test
-  @UseDataProvider("unsupportedProtocolCodes")
+  @ParameterizedTest
+  @MethodSource("unsupportedProtocolCodes")
   public void should_fail_if_negotiation_finds_no_matching_version(int errorCode) {
     // Given
     when(defaultProfile.isDefined(DefaultDriverOption.PROTOCOL_VERSION)).thenReturn(false);
@@ -260,7 +260,6 @@ public class ChannelFactoryProtocolNegotiationTest extends ChannelFactoryTestBas
    * Depending on the Cassandra version, an "unsupported protocol" response can use different error
    * codes, so we test all of them.
    */
-  @DataProvider
   public static Object[][] unsupportedProtocolCodes() {
     return new Object[][] {
       new Object[] {ProtocolConstants.ErrorCode.PROTOCOL_ERROR},

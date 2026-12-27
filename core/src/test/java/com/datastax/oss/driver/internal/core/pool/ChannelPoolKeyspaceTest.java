@@ -31,7 +31,7 @@ import com.datastax.oss.driver.internal.core.channel.MockChannelFactoryHelper;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ChannelPoolKeyspaceTest extends ChannelPoolTestBase {
 

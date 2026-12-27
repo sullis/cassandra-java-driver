@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.internal.core.context.EventBus;
 import java.util.HashMap;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class EventBusTest {
 
@@ -31,7 +31,7 @@ public class EventBusTest {
   private Map<String, ParentEvent> results;
   private ChildEvent event = new ChildEvent();
 
-  @Before
+  @BeforeEach
   public void setup() {
     bus = new EventBus("test");
     results = new HashMap<>();

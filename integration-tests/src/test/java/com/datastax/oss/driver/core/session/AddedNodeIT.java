@@ -24,7 +24,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.metadata.token.TokenRange;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.pool.ChannelPool;
 import com.datastax.oss.driver.internal.core.session.DefaultSession;
@@ -32,22 +32,24 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class AddedNodeIT {
 
-  @ClassRule
-  public static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withNodes(3).build();
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withNodes(3).build();
 
   @Test
   public void should_signal_and_create_pool_when_node_gets_added() {
     AddListener addListener = new AddListener();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, null, addListener, null, null)) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, null, addListener, null, null)) {
       assertThat(session.getMetadata().getTokenMap()).isPresent();
       Set<TokenRange> tokenRanges = session.getMetadata().getTokenMap().get().getTokenRanges();
       assertThat(tokenRanges).hasSize(3);
-      CCM_RULE.getCcmBridge().add(4, "dc1");
+      CCM_EXTENSION.getCcmBridge().add(4, "dc1");
       await()
           .pollInterval(500, TimeUnit.MILLISECONDS)
           .atMost(60, TimeUnit.SECONDS)

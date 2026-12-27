@@ -22,7 +22,7 @@ import static com.datastax.dse.driver.api.querybuilder.DseSchemaBuilder.alterDse
 import static com.datastax.dse.driver.api.querybuilder.schema.DseGraphEdgeSide.table;
 
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class AlterDseTableTest {
 

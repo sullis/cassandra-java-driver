@@ -23,20 +23,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.util.Collections;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DriverConfigValidationIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   @Test
   public void should_fail_to_init_with_invalid_policy() {
@@ -75,7 +74,7 @@ public class DriverConfigValidationIT {
   }
 
   private void assertConfigError(DefaultDriverOption option, DriverConfigLoader loader) {
-    assertThatThrownBy(() -> SessionUtils.newSession(SIMULACRON_RULE, loader))
+    assertThatThrownBy(() -> SessionUtils.newSession(SIMULACRON_EXTENSION, loader))
         .satisfies(
             error ->
                 assertThat(error)

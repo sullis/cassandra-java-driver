@@ -30,7 +30,7 @@ import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.metadata.schema.SchemaChangeListener;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.core.session.SessionBuilder;
-import com.datastax.oss.driver.api.testinfra.CassandraResourceRule;
+import com.datastax.oss.driver.api.testinfra.CassandraResource;
 import com.datastax.oss.driver.internal.core.loadbalancing.helper.NodeFilterToDistanceEvaluatorAdapter;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,13 +44,13 @@ import org.slf4j.LoggerFactory;
  * <p>Use this if you need to initialize a new session instance in each test method:
  *
  * <pre>{@code
- * public static @ClassRule CcmRule server = CcmRule.getInstance();
+ * @RegisterExtension static final CcmExtension SERVER = CcmExtension.getInstance();
  *
- * // Or: public static @ClassRule SimulacronRule server =
- * //    new SimulacronRule(ClusterSpec.builder().withNodes(3));
+ * // Or: @RegisterExtension static final SimulacronExtension SERVER =
+ * //    new SimulacronExtension(ClusterSpec.builder().withNodes(3));
  *
- * public void @Test should_do_something() {
- *   try (Session session = TestUtils.newSession(server)) {
+ * @Test void should_do_something() {
+ *   try (Session session = SessionUtils.newSession(SERVER)) {
  *     session.execute("some query");
  *   }
  * }
@@ -60,7 +60,7 @@ import org.slf4j.LoggerFactory;
  * close them yourself (this is done with a try-with-resources block in the example above).
  *
  * <p>If you can share the same {@code Session} instance between all test methods, {@link
- * SessionRule} provides a simpler alternative.
+ * SessionExtension} provides a simpler alternative.
  */
 public class SessionUtils {
 
@@ -116,32 +116,30 @@ public class SessionUtils {
    */
   @SuppressWarnings("TypeParameterUnusedInFormals")
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResource) {
+      CassandraResource cassandraResource) {
     return newSession(cassandraResource, null, null);
   }
 
   @SuppressWarnings("TypeParameterUnusedInFormals")
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResource, CqlIdentifier keyspace) {
+      CassandraResource cassandraResource, CqlIdentifier keyspace) {
     return newSession(cassandraResource, keyspace, null, null, null);
   }
 
   @SuppressWarnings("TypeParameterUnusedInFormals")
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResourceRule, DriverConfigLoader loader) {
-    return newSession(cassandraResourceRule, null, null, null, null, loader);
+      CassandraResource cassandraResource, DriverConfigLoader loader) {
+    return newSession(cassandraResource, null, null, null, null, loader);
   }
 
   @SuppressWarnings("TypeParameterUnusedInFormals")
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResourceRule,
-      CqlIdentifier keyspace,
-      DriverConfigLoader loader) {
-    return newSession(cassandraResourceRule, keyspace, null, null, null, loader);
+      CassandraResource cassandraResource, CqlIdentifier keyspace, DriverConfigLoader loader) {
+    return newSession(cassandraResource, keyspace, null, null, null, loader);
   }
 
   private static <SessionT extends Session> SessionBuilder<?, SessionT> builder(
-      CassandraResourceRule cassandraResource,
+      CassandraResource cassandraResource,
       CqlIdentifier keyspace,
       NodeStateListener nodeStateListener,
       SchemaChangeListener schemaChangeListener,
@@ -160,7 +158,7 @@ public class SessionUtils {
 
   @SuppressWarnings({"TypeParameterUnusedInFormals"})
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResource,
+      CassandraResource cassandraResource,
       CqlIdentifier keyspace,
       NodeStateListener nodeStateListener,
       SchemaChangeListener schemaChangeListener,
@@ -172,7 +170,7 @@ public class SessionUtils {
 
   @SuppressWarnings({"unchecked", "TypeParameterUnusedInFormals"})
   public static <SessionT extends Session> SessionT newSession(
-      CassandraResourceRule cassandraResource,
+      CassandraResource cassandraResource,
       CqlIdentifier keyspace,
       NodeStateListener nodeStateListener,
       SchemaChangeListener schemaChangeListener,

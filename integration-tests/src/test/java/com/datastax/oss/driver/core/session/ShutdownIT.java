@@ -26,8 +26,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.connection.ClosedConnectionException;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListSet;
@@ -36,16 +35,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ShutdownIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   private static final String QUERY_STRING = "select * from foo";
 
@@ -54,10 +53,10 @@ public class ShutdownIT {
     // Given
     // Prime with a bit of delay to increase the chance that a query will be aborted in flight when
     // we force-close the session
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when(QUERY_STRING).then(noRows()).delay(20, TimeUnit.MILLISECONDS));
-    CqlSession session = SessionUtils.newSession(SIMULACRON_RULE);
+    CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION);
 
     // When
     // Max out the in-flight requests on the connection (from a separate thread pool to get a bit of
@@ -133,7 +132,7 @@ public class ShutdownIT {
 
   @Test
   public void should_handle_getting_closed_twice() {
-    CqlSession session = SessionUtils.newSession(SIMULACRON_RULE);
+    CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION);
     session.close();
     session.close();
   }

@@ -26,29 +26,30 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.data.UdtValue;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.time.Duration;
 import java.util.Objects;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class UdtCodecIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   @Test
   public void should_decoding_udt_be_backward_compatible() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         SimpleStatement.newInstance("CREATE TYPE test_type_udt_1 (a text, b int)")
             .setTimeout(Duration.ofSeconds(20)));
@@ -61,7 +62,7 @@ public class UdtCodecIT {
     UserDefinedType udt =
         session
             .getMetadata()
-            .getKeyspace(sessionRule.keyspace())
+            .getKeyspace(sessionExtension.keyspace())
             .flatMap(ks -> ks.getUserDefinedType("test_type_udt_1"))
             .orElseThrow(IllegalStateException::new);
     TypeCodec<?> oldCodec = session.getContext().getCodecRegistry().codecFor(udt);

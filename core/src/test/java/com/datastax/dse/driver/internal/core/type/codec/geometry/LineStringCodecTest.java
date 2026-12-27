@@ -20,13 +20,9 @@ package com.datastax.dse.driver.internal.core.type.codec.geometry;
 import com.datastax.dse.driver.api.core.data.geometry.LineString;
 import com.datastax.dse.driver.internal.core.data.geometry.DefaultLineString;
 import com.datastax.dse.driver.internal.core.data.geometry.DefaultPoint;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class LineStringCodecTest extends GeometryCodecTest<LineString, LineStringCodec> {
 
   private static DefaultLineString lineString =
@@ -37,17 +33,14 @@ public class LineStringCodecTest extends GeometryCodecTest<LineString, LineStrin
     super(new LineStringCodec());
   }
 
-  @DataProvider
   public static Object[][] serde() {
     return new Object[][] {{null, null}, {lineString, lineString}};
   }
 
-  @DataProvider
   public static Object[][] format() {
     return new Object[][] {{null, "NULL"}, {lineString, "'LINESTRING (30 10, 10 30, 40 40)'"}};
   }
 
-  @DataProvider
   public static Object[][] parse() {
     return new Object[][] {
       {null, null},
@@ -60,15 +53,15 @@ public class LineStringCodecTest extends GeometryCodecTest<LineString, LineStrin
     };
   }
 
-  @Test
-  @UseDataProvider("format")
+  @ParameterizedTest
+  @MethodSource("format")
   @Override
   public void should_format(LineString input, String expected) {
     super.should_format(input, expected);
   }
 
-  @Test
-  @UseDataProvider("parse")
+  @ParameterizedTest
+  @MethodSource("parse")
   @Override
   public void should_parse(String input, LineString expected) {
     super.should_parse(input, expected);

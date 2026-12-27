@@ -19,43 +19,35 @@ package com.datastax.oss.driver.api.testinfra;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.metadata.EndPoint;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
 import com.datastax.oss.driver.internal.core.metadata.DefaultEndPoint;
 import java.net.InetSocketAddress;
 import java.util.Collections;
 import java.util.Set;
-import org.junit.rules.ExternalResource;
-import org.junit.rules.RuleChain;
 
 /**
- * An {@link ExternalResource} which provides a {@link #getContactPoints()} for accessing the
- * contact points of the cassandra cluster.
+ * A Cassandra server resource (a CCM cluster or a Simulacron cluster) that sessions can connect to.
+ *
+ * <p>This abstraction is independent of any test framework; see {@link CassandraResourceExtension}
+ * for the JUnit Jupiter implementation.
  */
-public abstract class CassandraResourceRule extends ExternalResource {
-
-  /**
-   * @deprecated this method is preserved for backward compatibility only. The correct way to ensure
-   *     that a {@code CassandraResourceRule} gets initialized before a {@link SessionRule} is to
-   *     wrap them into a {@link RuleChain}. Therefore there is no need to force the initialization
-   *     of a {@code CassandraResourceRule} explicitly anymore.
-   */
-  @Deprecated
-  public synchronized void setUp() {
-    try {
-      this.before();
-    } catch (Throwable t) {
-      throw new RuntimeException(t);
-    }
-  }
+public interface CassandraResource {
 
   /**
    * @return Default contact points associated with this cassandra resource. By default returns
    *     127.0.0.1
    */
-  public Set<EndPoint> getContactPoints() {
+  default Set<EndPoint> getContactPoints() {
     return Collections.singleton(new DefaultEndPoint(new InetSocketAddress("127.0.0.1", 9042)));
   }
 
   /** @return The highest protocol version supported by this resource. */
-  public abstract ProtocolVersion getHighestProtocolVersion();
+  ProtocolVersion getHighestProtocolVersion();
+
+  /**
+   * @return whether this resource is a Simulacron cluster (as opposed to a real Cassandra cluster).
+   *     Some operations, like creating a keyspace, are skipped for simulated clusters.
+   */
+  default boolean isSimulacron() {
+    return false;
+  }
 }

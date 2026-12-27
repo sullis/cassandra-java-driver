@@ -39,13 +39,12 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatementBuilder;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.metadata.token.Token;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.core.type.codec.CqlIntToStringCodec;
 import com.datastax.oss.driver.internal.core.DefaultProtocolFeature;
 import com.datastax.oss.driver.internal.core.ProtocolVersionRegistry;
@@ -55,57 +54,64 @@ import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import com.datastax.oss.protocol.internal.util.collection.NullAllowingImmutableMap;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class BoundStatementCcmIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private final boolean atLeastV4 = ccmRule.getHighestProtocolVersion().getCode() >= 4;
+  private final boolean atLeastV4 = ccmExtension.getHighestProtocolVersion().getCode() >= 4;
 
-  private SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 20)
                   .build())
           .build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @Rule public TestName name = new TestName();
+  public String name;
 
   private static final String KEY = "test";
 
   private static final int VALUE = 7;
 
-  @Before
-  public void setupSchema() {
+  @BeforeEach
+  public void setupSchema(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
+    }
     // table where every column forms the primary key.
     SchemaChangeSynchronizer.withLock(
         () -> {
-          sessionRule
+          sessionExtension
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test (k text, v int, PRIMARY KEY(k, v))")
-                      .setExecutionProfile(sessionRule.slowProfile())
+                      .setExecutionProfile(sessionExtension.slowProfile())
                       .build());
           for (int i = 0; i < 100; i++) {
-            sessionRule
+            sessionExtension
                 .session()
                 .execute(
                     SimpleStatement.builder("INSERT INTO test (k, v) VALUES (?, ?)")
@@ -114,23 +120,23 @@ public class BoundStatementCcmIT {
           }
 
           // table with simple primary key, single cell.
-          sessionRule
+          sessionExtension
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test2 (k text primary key, v0 int)")
-                      .setExecutionProfile(sessionRule.slowProfile())
+                      .setExecutionProfile(sessionExtension.slowProfile())
                       .build());
 
           // table with composite partition key
-          sessionRule
+          sessionExtension
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test3 "
                               + "(pk1 int, pk2 int, v int, "
                               + "PRIMARY KEY ((pk1, pk2)))")
-                      .setExecutionProfile(sessionRule.slowProfile())
+                      .setExecutionProfile(sessionExtension.slowProfile())
                       .build());
         });
   }
@@ -141,15 +147,16 @@ public class BoundStatementCcmIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.PROTOCOL_VERSION, "V3")
             .build();
-    try (CqlSession v3Session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession v3Session = SessionUtils.newSession(ccmExtension, loader)) {
       // Intentionally use fully qualified table here to avoid warnings as these are not supported
       // by v3 protocol version, see JAVA-3068
       PreparedStatement prepared =
           v3Session.prepare(
-              String.format("INSERT INTO %s.test2 (k, v0) values (?, ?)", sessionRule.keyspace()));
+              String.format(
+                  "INSERT INTO %s.test2 (k, v0) values (?, ?)", sessionExtension.keyspace()));
 
       BoundStatement boundStatement =
-          prepared.boundStatementBuilder().setString(0, name.getMethodName()).unset(1).build();
+          prepared.boundStatementBuilder().setString(0, name).unset(1).build();
 
       assertThatThrownBy(() -> v3Session.execute(boundStatement))
           .isInstanceOf(IllegalStateException.class)
@@ -160,74 +167,73 @@ public class BoundStatementCcmIT {
   @Test
   public void should_not_write_tombstone_if_value_is_implicitly_unset() {
     assumeThat(atLeastV4).as("unset values require protocol V4+").isTrue();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
 
-      session.execute(prepared.bind(name.getMethodName(), VALUE));
+      session.execute(prepared.bind(name, VALUE));
 
-      BoundStatement boundStatement =
-          prepared.boundStatementBuilder().setString(0, name.getMethodName()).build();
+      BoundStatement boundStatement = prepared.boundStatementBuilder().setString(0, name).build();
 
-      verifyUnset(session, boundStatement, name.getMethodName());
+      verifyUnset(session, boundStatement, name);
     }
   }
 
   @Test
   public void should_write_tombstone_if_value_is_explicitly_unset() {
     assumeThat(atLeastV4).as("unset values require protocol V4+").isTrue();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
 
-      session.execute(prepared.bind(name.getMethodName(), VALUE));
+      session.execute(prepared.bind(name, VALUE));
 
       BoundStatement boundStatement =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, VALUE + 1) // set initially, will be unset later
               .build();
 
-      verifyUnset(session, boundStatement.unset(1), name.getMethodName());
+      verifyUnset(session, boundStatement.unset(1), name);
     }
   }
 
   @Test
   public void should_write_tombstone_if_value_is_explicitly_unset_on_builder() {
     assumeThat(atLeastV4).as("unset values require protocol V4+").isTrue();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
 
-      session.execute(prepared.bind(name.getMethodName(), VALUE));
+      session.execute(prepared.bind(name, VALUE));
 
       BoundStatement boundStatement =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, VALUE + 1) // set initially, will be unset later
               .unset(1)
               .build();
 
-      verifyUnset(session, boundStatement, name.getMethodName());
+      verifyUnset(session, boundStatement, name);
     }
   }
 
   @Test
   public void should_have_empty_result_definitions_for_update_query() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
 
       assertThat(prepared.getResultSetDefinitions()).hasSize(0);
 
-      ResultSet rs = session.execute(prepared.bind(name.getMethodName(), VALUE));
+      ResultSet rs = session.execute(prepared.bind(name, VALUE));
       assertThat(rs.getColumnDefinitions()).hasSize(0);
     }
   }
 
   @Test
   public void should_bind_null_value_when_setting_values_in_bulk() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
-      BoundStatement boundStatement = prepared.bind(name.getMethodName(), null);
+      BoundStatement boundStatement = prepared.bind(name, null);
       assertThat(boundStatement.get(1, TypeCodecs.INT)).isNull();
     }
   }
@@ -240,14 +246,11 @@ public class BoundStatementCcmIT {
       PreparedStatement prepared = session.prepare("INSERT INTO test2 (k, v0) values (?, ?)");
       for (BoundStatement boundStatement :
           ImmutableList.of(
-              prepared.bind(name.getMethodName(), "42"),
-              prepared.boundStatementBuilder(name.getMethodName(), "42").build())) {
+              prepared.bind(name, "42"), prepared.boundStatementBuilder(name, "42").build())) {
 
         session.execute(boundStatement);
         ResultSet rs =
-            session.execute(
-                SimpleStatement.newInstance(
-                    "SELECT v0 FROM test2 WHERE k = ?", name.getMethodName()));
+            session.execute(SimpleStatement.newInstance("SELECT v0 FROM test2 WHERE k = ?", name));
         assertThat(rs.one().getInt(0)).isEqualTo(42);
       }
     }
@@ -255,7 +258,7 @@ public class BoundStatementCcmIT {
 
   @Test
   public void should_use_page_size_from_simple_statement() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       SimpleStatement st = SimpleStatement.builder("SELECT v FROM test").setPageSize(10).build();
       PreparedStatement prepared = session.prepare(st);
       CompletionStage<AsyncResultSet> future = session.executeAsync(prepared.bind());
@@ -268,7 +271,7 @@ public class BoundStatementCcmIT {
 
   @Test
   public void should_use_page_size() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       // set page size on simple statement, but will be unused since
       // overridden by bound statement.
       SimpleStatement st = SimpleStatement.builder("SELECT v FROM test").setPageSize(10).build();
@@ -284,7 +287,7 @@ public class BoundStatementCcmIT {
 
   @Test
   public void should_propagate_attributes_when_preparing_a_simple_statement() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
 
     DriverExecutionProfile mockProfile =
         session
@@ -363,7 +366,7 @@ public class BoundStatementCcmIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.2")
   public void should_compute_routing_key_when_indices_randomly_distributed() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
 
       PreparedStatement ps = session.prepare("INSERT INTO test3 (v, pk2, pk1) VALUES (?,?,?)");
 
@@ -380,7 +383,7 @@ public class BoundStatementCcmIT {
 
   @Test
   public void should_set_all_occurrences_of_variable() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     PreparedStatement ps = session.prepare("INSERT INTO test3 (pk1, pk2, v) VALUES (:i, :i, :i)");
 
     CqlIdentifier id = CqlIdentifier.fromCql("i");
@@ -409,7 +412,7 @@ public class BoundStatementCcmIT {
     assertThat(bytes1.getInt(0)).isEqualTo(12);
     bytes0.putInt(0, 12);
 
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(bs);
     Row row = session.execute("SELECT * FROM test3 WHERE pk1 = 12 AND pk2 = 12").one();
     assertThat(row).isNotNull();
@@ -436,8 +439,8 @@ public class BoundStatementCcmIT {
   private CqlSession sessionWithCustomCodec(CqlIntToStringCodec codec) {
     return (CqlSession)
         SessionUtils.baseBuilder()
-            .addContactEndPoints(ccmRule.getContactPoints())
-            .withKeyspace(sessionRule.keyspace())
+            .addContactEndPoints(ccmExtension.getContactPoints())
+            .withKeyspace(sessionExtension.keyspace())
             .addTypeCodecs(codec)
             .build();
   }

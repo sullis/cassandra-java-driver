@@ -29,7 +29,7 @@ import com.datastax.oss.driver.api.querybuilder.schema.compaction.TimeWindowComp
 import com.datastax.oss.driver.api.querybuilder.schema.compaction.TimeWindowCompactionStrategy.TimestampResolution;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.nio.charset.StandardCharsets;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CreateTableTest {
 

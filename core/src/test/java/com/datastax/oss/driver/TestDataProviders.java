@@ -17,11 +17,24 @@
  */
 package com.datastax.oss.driver;
 
-import com.tngtech.java.junit.dataprovider.DataProvider;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 public class TestDataProviders {
+
+  /**
+   * Converts rows expressed as lists into the {@code Object[][]} form expected by JUnit's
+   * {@code @MethodSource} (which would otherwise pass each list as a single argument).
+   */
+  public static Object[][] fromRows(Iterable<? extends List<?>> rows) {
+    List<Object[]> result = new ArrayList<>();
+    for (List<?> row : rows) {
+      result.add(row.toArray());
+    }
+    return result.toArray(new Object[0][]);
+  }
 
   public static Object[][] fromList(Object... l) {
     Object[][] result = new Object[l.length][];
@@ -82,13 +95,11 @@ public class TestDataProviders {
     return result;
   }
 
-  @DataProvider
   public static Object[][] booleans() {
     return fromList(true, false);
   }
 
   /** An arbitrary set of locales to use when testing locale-sensitive operations. */
-  @DataProvider
   public static Object[][] locales() {
     return new Object[][] {
       new Object[] {Locale.US},

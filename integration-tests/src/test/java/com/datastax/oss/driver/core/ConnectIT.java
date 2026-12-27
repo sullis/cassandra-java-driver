@@ -35,8 +35,7 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.connection.ConstantReconnectionPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.server.BoundCluster;
@@ -48,22 +47,22 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ConnectIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(2));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2));
 
-  @Before
+  @BeforeEach
   public void setup() {
-    SIMULACRON_RULE.cluster().acceptConnections();
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION.cluster().acceptConnections();
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             // Absolute minimum for a working schema metadata (we just want to check that it gets
@@ -75,10 +74,10 @@ public class ConnectIT {
   @Test
   public void should_fail_fast_if_contact_points_unreachable_and_reconnection_disabled() {
     // Given
-    SIMULACRON_RULE.cluster().rejectConnections(0, RejectScope.STOP);
+    SIMULACRON_EXTENSION.cluster().rejectConnections(0, RejectScope.STOP);
 
     // When
-    Throwable t = catchThrowable(() -> SessionUtils.newSession(SIMULACRON_RULE));
+    Throwable t = catchThrowable(() -> SessionUtils.newSession(SIMULACRON_EXTENSION));
 
     // Then
     assertThat(t)
@@ -90,7 +89,7 @@ public class ConnectIT {
   @Test
   public void should_wait_for_contact_points_if_reconnection_enabled() throws Exception {
     // Given
-    SIMULACRON_RULE.cluster().rejectConnections(0, RejectScope.STOP);
+    SIMULACRON_EXTENSION.cluster().rejectConnections(0, RejectScope.STOP);
 
     // When
     DriverConfigLoader loader =
@@ -111,7 +110,7 @@ public class ConnectIT {
     assertThat(sessionFuture).isNotCompleted();
 
     // When
-    SIMULACRON_RULE.cluster().acceptConnections();
+    SIMULACRON_EXTENSION.cluster().acceptConnections();
 
     // Then this doesn't throw
     try (Session session = sessionFuture.get(30, TimeUnit.SECONDS)) {
@@ -132,7 +131,7 @@ public class ConnectIT {
     assertThatThrownBy(
             () ->
                 CqlSession.builder()
-                    .addContactEndPoints(SIMULACRON_RULE.getContactPoints())
+                    .addContactEndPoints(SIMULACRON_EXTENSION.getContactPoints())
                     .withConfigLoader(loader)
                     .build())
         .isInstanceOf(IllegalStateException.class)
@@ -141,7 +140,7 @@ public class ConnectIT {
     // One second should be plenty of time for connections to close server side
     await()
         .atMost(1, TimeUnit.SECONDS)
-        .until(() -> SIMULACRON_RULE.cluster().getConnections().getConnections().isEmpty());
+        .until(() -> SIMULACRON_EXTENSION.cluster().getConnections().getConnections().isEmpty());
   }
 
   /**
@@ -151,10 +150,10 @@ public class ConnectIT {
   @Test
   public void should_mark_unreachable_contact_points_as_local_and_schedule_reconnections() {
     // Reject connections only on one node
-    BoundCluster boundCluster = SIMULACRON_RULE.cluster();
+    BoundCluster boundCluster = SIMULACRON_EXTENSION.cluster();
     boundCluster.node(0).rejectConnections(0, RejectScope.STOP);
 
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       Map<UUID, Node> nodes = session.getMetadata().getNodes();
       // Node states are updated asynchronously, so guard against race conditions
       await()
@@ -183,7 +182,7 @@ public class ConnectIT {
   @SuppressWarnings("unchecked")
   private CompletionStage<? extends Session> newSessionAsync(DriverConfigLoader loader) {
     return SessionUtils.baseBuilder()
-        .addContactEndPoints(ConnectIT.SIMULACRON_RULE.getContactPoints())
+        .addContactEndPoints(ConnectIT.SIMULACRON_EXTENSION.getContactPoints())
         .withConfigLoader(loader)
         .buildAsync();
   }

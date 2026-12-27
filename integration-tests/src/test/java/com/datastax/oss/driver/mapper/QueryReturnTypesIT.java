@@ -41,9 +41,8 @@ import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import java.util.Optional;
@@ -51,41 +50,43 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Stream;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Covers the return types of {@link Query} methods. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class QueryReturnTypesIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static TestDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     session.execute(
         SimpleStatement.builder(
                 "CREATE TABLE test_entity(id int, rank int, value int, PRIMARY KEY(id, rank))")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     TestMapper mapper = new QueryReturnTypesIT_TestMapperBuilder(session).build();
-    dao = mapper.dao(SESSION_RULE.keyspace(), CqlIdentifier.fromCql("test_entity"));
+    dao = mapper.dao(SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("test_entity"));
   }
 
-  @Before
+  @BeforeEach
   public void insertData() {
     for (int i = 0; i < 10; i++) {
       dao.insert(new TestEntity(1, i, i));

@@ -27,7 +27,7 @@ import io.netty.buffer.ByteBufAllocator;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Note: we don't test trivial methods that simply delegate to ByteBuf, nor default implementations

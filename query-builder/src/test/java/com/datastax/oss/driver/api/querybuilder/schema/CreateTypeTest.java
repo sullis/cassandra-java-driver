@@ -22,7 +22,7 @@ import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.createType;
 import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.udt;
 
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CreateTypeTest {
 

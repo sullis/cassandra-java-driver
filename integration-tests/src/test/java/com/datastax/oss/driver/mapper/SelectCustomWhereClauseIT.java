@@ -19,7 +19,7 @@ package com.datastax.oss.driver.mapper;
 
 import static com.datastax.oss.driver.assertions.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.junit.Assume.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -34,58 +34,59 @@ import com.datastax.oss.driver.api.mapper.annotations.Delete;
 import com.datastax.oss.driver.api.mapper.annotations.Insert;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import java.time.Duration;
 import java.util.concurrent.CompletionStage;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "3.4",
     description = "Creates a SASI index")
 public class SelectCustomWhereClauseIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     // SASI index creation is broken in DSE 6.8.0
     // All tests in this class require SASI, so ensure it's working
-    assumeFalse(InventoryITBase.isSasiBroken(CCM_RULE));
+    assumeFalse(InventoryITBase.isSasiBroken(CCM_EXTENSION));
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     SchemaChangeSynchronizer.withLock(
         () -> {
-          for (String query : createStatements(CCM_RULE, true)) {
+          for (String query : createStatements(CCM_EXTENSION, true)) {
             session.execute(
                 SimpleStatement.builder(query)
-                    .setExecutionProfile(SESSION_RULE.slowProfile())
+                    .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                     .build());
           }
         });
 
     InventoryMapper inventoryMapper =
         new SelectCustomWhereClauseIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
     dao.save(FLAMETHROWER);
     dao.save(MP3_DOWNLOAD);
   }

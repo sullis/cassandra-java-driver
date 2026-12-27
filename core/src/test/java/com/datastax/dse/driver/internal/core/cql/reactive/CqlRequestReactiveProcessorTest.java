@@ -24,7 +24,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.DseTestFixtures;
 import com.datastax.dse.driver.api.core.cql.reactive.ReactiveResultSet;
 import com.datastax.dse.driver.api.core.cql.reactive.ReactiveRow;
@@ -40,11 +39,12 @@ import com.datastax.oss.driver.internal.core.cql.CqlRequestHandlerTestBase;
 import com.datastax.oss.driver.internal.core.cql.PoolBehavior;
 import com.datastax.oss.driver.internal.core.cql.RequestHandlerTestHarness;
 import com.datastax.oss.driver.internal.core.session.DefaultSession;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.reactivex.Flowable;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class CqlRequestReactiveProcessorTest extends CqlRequestHandlerTestBase {
 
@@ -75,8 +75,8 @@ public class CqlRequestReactiveProcessorTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseAndOssProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseAndOssProtocolVersions")
   public void should_complete_single_page_result(ProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
         RequestHandlerTestHarness.builder()
@@ -119,8 +119,8 @@ public class CqlRequestReactiveProcessorTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseAndOssProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseAndOssProtocolVersions")
   public void should_complete_multi_page_result(ProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
         RequestHandlerTestHarness.builder().withProtocolVersion(version);

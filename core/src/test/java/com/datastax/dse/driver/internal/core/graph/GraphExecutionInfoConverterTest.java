@@ -33,13 +33,13 @@ import java.util.AbstractMap.SimpleEntry;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map.Entry;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.Strict.class)
+@ExtendWith(MockitoExtension.class)
 @SuppressWarnings("deprecation")
 public class GraphExecutionInfoConverterTest {
 
@@ -50,7 +50,7 @@ public class GraphExecutionInfoConverterTest {
   private List<String> warnings;
   private ImmutableMap<String, ByteBuffer> payload;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     errors =
         Collections.singletonList(

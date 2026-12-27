@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.util.UUID;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class UuidCodecTest extends CodecTestBase<UUID> {
   private static final UUID MOCK_UUID = new UUID(2L, 1L);
@@ -46,14 +47,15 @@ public class UuidCodecTest extends CodecTestBase<UUID> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x00000000000000020000000000000001" + "0000");
+    assertThatThrownBy(() -> decode("0x00000000000000020000000000000001" + "0000"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -71,9 +73,9 @@ public class UuidCodecTest extends CodecTestBase<UUID> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a uuid");
+    assertThatThrownBy(() -> parse("not a uuid")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

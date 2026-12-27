@@ -32,56 +32,55 @@ import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.type.codec.CodecNotFoundException;
 import com.datastax.oss.driver.api.core.type.codec.ExtraTypeCodecs;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
-import org.junit.After;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "2.2",
     description = "JSON support in Cassandra was added in 2.2")
 public class JsonInsertIT {
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
   private static final TypeCodec<User> JACKSON_JSON_CODEC = ExtraTypeCodecs.json(User.class);
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute("CREATE TABLE json_jackson_row(id int PRIMARY KEY, name text, age int)");
   }
 
-  @After
+  @AfterEach
   public void clearTable() {
-    SESSION_RULE.session().execute("TRUNCATE TABLE json_jackson_row");
+    SESSION_EXTENSION.session().execute("TRUNCATE TABLE json_jackson_row");
   }
 
   @Test
@@ -204,8 +203,8 @@ public class JsonInsertIT {
   private CqlSession sessionWithCustomCodec() {
     return (CqlSession)
         SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
-            .withKeyspace(SESSION_RULE.keyspace())
+            .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+            .withKeyspace(SESSION_EXTENSION.keyspace())
             .addTypeCodecs(JACKSON_JSON_CODEC)
             .build();
   }
@@ -214,8 +213,8 @@ public class JsonInsertIT {
   private CqlSession sessionWithoutCustomCodec() {
     return (CqlSession)
         SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
-            .withKeyspace(SESSION_RULE.keyspace())
+            .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+            .withKeyspace(SESSION_EXTENSION.keyspace())
             .build();
   }
 

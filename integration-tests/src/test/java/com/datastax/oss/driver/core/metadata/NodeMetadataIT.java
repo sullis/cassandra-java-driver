@@ -26,11 +26,10 @@ import com.datastax.oss.driver.api.core.loadbalancing.NodeDistance;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.context.EventBus;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.TopologyEvent;
@@ -38,18 +37,18 @@ import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class NodeMetadataIT {
 
-  @Rule public CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension public CcmExtension ccmExtension = CcmExtension.getInstance();
 
   @Test
   public void should_expose_node_metadata() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension)) {
 
       Node node = getUniqueNode(session);
       // Run a few basic checks given what we know about our test environment:
@@ -65,7 +64,7 @@ public class NodeMetadataIT {
       if (CcmBridge.isDistributionOf(BackendType.CASSANDRA)) {
         // CcmBridge does not report accurate C* versions for other distributions (e.g. DSE), only
         // approximated values
-        assertThat(node.getCassandraVersion()).isEqualTo(ccmRule.getCassandraVersion());
+        assertThat(node.getCassandraVersion()).isEqualTo(ccmExtension.getCassandraVersion());
       }
       assertThat(node.getState()).isSameAs(NodeState.UP);
       assertThat(node.getDistance()).isSameAs(NodeDistance.LOCAL);
@@ -96,7 +95,7 @@ public class NodeMetadataIT {
   @Test
   @BackendRequirement(type = BackendType.DSE, minInclusive = "5.1")
   public void should_expose_dse_node_properties() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension)) {
 
       Node node = getUniqueNode(session);
 
@@ -107,7 +106,7 @@ public class NodeMetadataIT {
               DseNodeProperties.DSE_WORKLOADS,
               DseNodeProperties.SERVER_ID);
       assertThat(node.getExtras().get(DseNodeProperties.DSE_VERSION))
-          .isEqualTo(ccmRule.getDistributionVersion());
+          .isEqualTo(ccmExtension.getDistributionVersion());
       assertThat(node.getExtras().get(DseNodeProperties.SERVER_ID)).isInstanceOf(String.class);
       assertThat(node.getExtras().get(DseNodeProperties.DSE_WORKLOADS)).isInstanceOf(Set.class);
     }

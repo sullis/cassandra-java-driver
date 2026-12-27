@@ -18,15 +18,13 @@
 package com.datastax.oss.driver.api.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.datastax.oss.driver.TestDataProviders;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class CqlIdentifierTest {
 
   @Test
@@ -38,8 +36,8 @@ public class CqlIdentifierTest {
     assertThat(CqlIdentifier.fromInternal("create").asInternal()).isEqualTo("create");
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_build_from_valid_cql(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -57,14 +55,16 @@ public class CqlIdentifierTest {
     }
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_from_valid_cql_if_special_characters() {
-    CqlIdentifier.fromCql("foo bar");
+    assertThatThrownBy(() -> CqlIdentifier.fromCql("foo bar"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_from_valid_cql_if_reserved_keyword() {
-    CqlIdentifier.fromCql("Create");
+    assertThatThrownBy(() -> CqlIdentifier.fromCql("Create"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

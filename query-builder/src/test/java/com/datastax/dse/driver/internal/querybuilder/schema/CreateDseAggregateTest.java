@@ -23,7 +23,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.tuple;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests for creating DSE extended aggregates. Most of these tests are copied from the OSS {@code

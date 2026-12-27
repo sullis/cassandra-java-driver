@@ -29,13 +29,13 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class InitialNodeListRefreshTest {
 
   @Mock private InternalDriverContext context;
@@ -51,7 +51,7 @@ public class InitialNodeListRefreshTest {
   private UUID hostId4;
   private UUID hostId5;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getMetricsFactory()).thenReturn(metricsFactory);
     when(context.getChannelFactory()).thenReturn(channelFactory);

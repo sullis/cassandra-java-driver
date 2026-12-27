@@ -26,7 +26,7 @@ import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.internal.core.cql.ResultSetTestBase;
 import com.datastax.oss.driver.internal.core.cql.ResultSets;
 import java.util.Iterator;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class PagingIterableWrapperTest extends ResultSetTestBase {
 

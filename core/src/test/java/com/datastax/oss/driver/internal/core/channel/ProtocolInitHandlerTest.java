@@ -66,8 +66,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.slf4j.LoggerFactory;
@@ -88,7 +88,7 @@ public class ProtocolInitHandlerTest extends ChannelHandlerTestBase {
       new DefaultProtocolVersionRegistry("test");
   private HeartbeatHandler heartbeatHandler;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

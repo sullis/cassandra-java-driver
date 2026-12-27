@@ -20,7 +20,7 @@ package com.datastax.oss.driver.api.querybuilder.schema;
 import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.dropIndex;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DropIndexTest {
 

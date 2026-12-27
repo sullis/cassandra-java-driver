@@ -22,7 +22,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.createMaterializedView;
 
 import com.datastax.oss.driver.api.core.metadata.schema.ClusteringOrder;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CreateMaterializedViewTest {
 

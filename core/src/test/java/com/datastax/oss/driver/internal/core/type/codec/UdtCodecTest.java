@@ -22,7 +22,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
@@ -40,8 +39,8 @@ import com.datastax.oss.driver.internal.core.data.DefaultUdtValue;
 import com.datastax.oss.driver.internal.core.type.DefaultUserDefinedType;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.util.Bytes;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -55,7 +54,7 @@ public class UdtCodecTest extends CodecTestBase<UdtValue> {
 
   private UserDefinedType userType;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -113,7 +112,7 @@ public class UdtCodecTest extends CodecTestBase<UdtValue> {
 
     verify(intCodec).encodePrimitive(1, ProtocolVersion.DEFAULT);
     // null values are handled directly in the udt codec, without calling the child codec:
-    verifyZeroInteractions(doubleCodec);
+    verifyNoMoreInteractions(doubleCodec);
     verify(textCodec).encode("a", ProtocolVersion.DEFAULT);
   }
 
@@ -131,7 +130,7 @@ public class UdtCodecTest extends CodecTestBase<UdtValue> {
     assertThat(udt.getString(2)).isEqualTo("a");
 
     verify(intCodec).decodePrimitive(Bytes.fromHexString("0x00000001"), ProtocolVersion.DEFAULT);
-    verifyZeroInteractions(doubleCodec);
+    verifyNoMoreInteractions(doubleCodec);
     verify(textCodec).decode(Bytes.fromHexString("0x61"), ProtocolVersion.DEFAULT);
   }
 
@@ -165,9 +164,9 @@ public class UdtCodecTest extends CodecTestBase<UdtValue> {
     assertThat(udt.isNull(1)).isTrue();
     assertThat(udt.isNull(2)).isTrue();
 
-    verifyZeroInteractions(intCodec);
-    verifyZeroInteractions(doubleCodec);
-    verifyZeroInteractions(textCodec);
+    verifyNoMoreInteractions(intCodec);
+    verifyNoMoreInteractions(doubleCodec);
+    verifyNoMoreInteractions(textCodec);
   }
 
   @Test
@@ -178,9 +177,9 @@ public class UdtCodecTest extends CodecTestBase<UdtValue> {
     assertThat(udt.isNull(1)).isTrue();
     assertThat(udt.isNull(2)).isTrue();
 
-    verifyZeroInteractions(intCodec);
-    verifyZeroInteractions(doubleCodec);
-    verifyZeroInteractions(textCodec);
+    verifyNoMoreInteractions(intCodec);
+    verifyNoMoreInteractions(doubleCodec);
+    verifyNoMoreInteractions(textCodec);
   }
 
   @Test

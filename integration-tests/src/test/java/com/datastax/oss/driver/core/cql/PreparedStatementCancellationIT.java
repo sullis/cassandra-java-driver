@@ -18,7 +18,7 @@
 package com.datastax.oss.driver.core.cql;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
@@ -27,10 +27,9 @@ import com.datastax.oss.driver.api.core.cql.PrepareRequest;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.session.ProgrammaticArguments;
 import com.datastax.oss.driver.api.core.session.SessionBuilder;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.cql.CqlPrepareAsyncProcessor;
 import com.datastax.oss.driver.internal.core.cql.CqlPrepareSyncProcessor;
@@ -45,24 +44,26 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class PreparedStatementCancellationIT {
 
-  private CustomCcmRule ccmRule = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private CustomCcmExtension ccmExtension = CustomCcmExtension.builder().build();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   private static class TestCqlPrepareAsyncProcessor extends CqlPrepareAsyncProcessor {
 
@@ -111,14 +112,14 @@ public class PreparedStatementCancellationIT {
     }
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setupBeforeClass() {
     System.setProperty(
         SessionUtils.SESSION_BUILDER_CLASS_PROPERTY,
         PreparedStatementCancellationIT.class.getName());
   }
 
-  @AfterClass
+  @AfterAll
   public static void teardownAfterClass() {
     System.clearProperty(SessionUtils.SESSION_BUILDER_CLASS_PROPERTY);
   }
@@ -127,10 +128,10 @@ public class PreparedStatementCancellationIT {
     return new PreparedStatementCancellationIT.TestSessionBuilder();
   }
 
-  @Before
+  @BeforeEach
   public void setup() {
 
-    CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
     session.execute("DROP TABLE IF EXISTS test_table_1");
     session.execute("CREATE TABLE test_table_1 (k int primary key, v int)");
     session.execute("INSERT INTO test_table_1 (k,v) VALUES (1, 100)");
@@ -139,10 +140,10 @@ public class PreparedStatementCancellationIT {
     session.close();
   }
 
-  @After
+  @AfterEach
   public void teardown() {
 
-    CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
     session.execute("DROP TABLE test_table_1");
     session.close();
   }
@@ -164,7 +165,7 @@ public class PreparedStatementCancellationIT {
   @Test
   public void should_cache_valid_cql() throws Exception {
 
-    CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
     CqlPrepareAsyncProcessor processor = findProcessor(session);
     Cache<PrepareRequest, CompletableFuture<PreparedStatement>> cache = processor.getCache();
     assertThat(cache.size()).isEqualTo(0);
@@ -193,7 +194,7 @@ public class PreparedStatementCancellationIT {
   @Test
   public void will_cache_invalid_cql() throws Exception {
 
-    CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
     CqlPrepareAsyncProcessor processor = findProcessor(session);
     Cache<PrepareRequest, CompletableFuture<PreparedStatement>> cache = processor.getCache();
     assertThat(cache.size()).isEqualTo(0);
@@ -217,7 +218,7 @@ public class PreparedStatementCancellationIT {
   @Test
   public void should_not_affect_cache_if_returned_futures_are_cancelled() throws Exception {
 
-    CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
     CqlPrepareAsyncProcessor processor = findProcessor(session);
     Cache<PrepareRequest, CompletableFuture<PreparedStatement>> cache = processor.getCache();
     assertThat(cache.size()).isEqualTo(0);

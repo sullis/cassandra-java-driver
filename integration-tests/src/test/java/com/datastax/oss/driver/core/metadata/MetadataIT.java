@@ -22,27 +22,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.Metadata;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class MetadataIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   @Test
   public void should_expose_cluster_name() {
-    Metadata metadata = sessionRule.session().getMetadata();
+    Metadata metadata = sessionExtension.session().getMetadata();
     assertThat(metadata.getClusterName()).hasValue(CcmBridge.CLUSTER_NAME);
   }
 }

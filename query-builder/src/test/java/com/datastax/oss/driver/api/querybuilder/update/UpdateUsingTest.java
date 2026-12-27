@@ -23,7 +23,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.update;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.datastax.oss.driver.internal.querybuilder.update.DefaultUpdate;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class UpdateUsingTest {
 

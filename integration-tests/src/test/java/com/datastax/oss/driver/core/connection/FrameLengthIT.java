@@ -21,6 +21,7 @@ import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.noRows;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.rows;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.when;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
@@ -34,10 +35,9 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.retry.RetryVerdict;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.retry.DefaultRetryPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import edu.umd.cs.findbugs.annotations.NonNull;
@@ -45,17 +45,18 @@ import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class FrameLengthIT {
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   private static DriverConfigLoader loader =
       SessionUtils.configLoaderBuilder()
@@ -65,11 +66,10 @@ public class FrameLengthIT {
           .withBytes(DefaultDriverOption.PROTOCOL_MAX_FRAME_LENGTH, 100 * 1024)
           .build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE).withConfigLoader(loader).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION).withConfigLoader(loader).build();
 
   private static final SimpleStatement LARGE_QUERY =
       SimpleStatement.newInstance("select * from foo").setIdempotent(true);
@@ -78,31 +78,36 @@ public class FrameLengthIT {
 
   private static final Buffer ONE_HUNDRED_KB = ByteBuffer.allocate(100 * 1024).limit(100 * 1024);
 
-  @BeforeClass
+  @BeforeAll
   public static void primeQueries() {
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(LARGE_QUERY.getQuery())
                 .then(rows().row("result", ONE_HUNDRED_KB).columnTypes("result", "blob").build()));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when(SLOW_QUERY.getQuery()).then(noRows()).delay(60, TimeUnit.SECONDS));
   }
 
-  @Test(expected = FrameTooLongException.class)
+  @Test
   public void should_fail_if_request_exceeds_max_frame_length() {
-    SESSION_RULE
-        .session()
-        .execute(SimpleStatement.newInstance("insert into foo (k) values (?)", ONE_HUNDRED_KB));
+    assertThatThrownBy(
+            () ->
+                SESSION_EXTENSION
+                    .session()
+                    .execute(
+                        SimpleStatement.newInstance(
+                            "insert into foo (k) values (?)", ONE_HUNDRED_KB)))
+        .isInstanceOf(FrameTooLongException.class);
   }
 
   @Test
   public void should_fail_if_response_exceeds_max_frame_length() {
     CompletionStage<AsyncResultSet> slowResultFuture =
-        SESSION_RULE.session().executeAsync(SLOW_QUERY);
+        SESSION_EXTENSION.session().executeAsync(SLOW_QUERY);
     try {
-      SESSION_RULE.session().execute(LARGE_QUERY);
+      SESSION_EXTENSION.session().execute(LARGE_QUERY);
       fail("Expected a " + FrameTooLongException.class.getSimpleName());
     } catch (FrameTooLongException e) {
       // expected

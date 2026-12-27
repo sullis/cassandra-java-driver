@@ -39,10 +39,9 @@ import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.servererrors.ServerError;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.tracker.RequestLogger;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.codec.ConsistencyLevel;
@@ -52,24 +51,23 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.internal.verification.VerificationModeFactory;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.verification.Timeout;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.class)
-@Category(ParallelizableTests.class)
+@ExtendWith(MockitoExtension.class)
+@Tag("ParallelizableTests")
 public class RequestLoggerIT {
   private static final Pattern LOG_PREFIX_PER_REQUEST = Pattern.compile("\\[s\\d*\\|\\d*]");
 
@@ -86,8 +84,10 @@ public class RequestLoggerIT {
 
   private static final String QUERY = "SELECT release_version FROM system.local";
 
-  private final SimulacronRule simulacronRule =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  @Order(1)
+  private final SimulacronExtension simulacronExtension =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
   private final DriverConfigLoader requestLoader =
       SessionUtils.configLoaderBuilder()
@@ -120,8 +120,10 @@ public class RequestLoggerIT {
           .withBoolean(DefaultDriverOption.REQUEST_LOGGER_STACK_TRACES, false)
           .build();
 
-  private final SessionRule<CqlSession> sessionRuleRequest =
-      SessionRule.builder(simulacronRule).withConfigLoader(requestLoader).build();
+  @RegisterExtension
+  @Order(2)
+  private final SessionExtension<CqlSession> sessionExtensionRequest =
+      SessionExtension.builder(simulacronExtension).withConfigLoader(requestLoader).build();
 
   private final DriverConfigLoader nodeLoader =
       SessionUtils.configLoaderBuilder()
@@ -157,11 +159,15 @@ public class RequestLoggerIT {
               DefaultDriverOption.LOAD_BALANCING_POLICY_CLASS, SortingLoadBalancingPolicy.class)
           .build();
 
-  private final SessionRule<CqlSession> sessionRuleNode =
-      SessionRule.builder(simulacronRule).withConfigLoader(nodeLoader).build();
+  @RegisterExtension
+  @Order(3)
+  private final SessionExtension<CqlSession> sessionExtensionNode =
+      SessionExtension.builder(simulacronExtension).withConfigLoader(nodeLoader).build();
 
-  private final SessionRule<CqlSession> sessionRuleDefaults =
-      SessionRule.builder(simulacronRule)
+  @RegisterExtension
+  @Order(4)
+  private final SessionExtension<CqlSession> sessionExtensionDefaults =
+      SessionExtension.builder(simulacronExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withClassList(
@@ -181,19 +187,12 @@ public class RequestLoggerIT {
                   .build())
           .build();
 
-  @Rule
-  public TestRule chain =
-      RuleChain.outerRule(simulacronRule)
-          .around(sessionRuleRequest)
-          .around(sessionRuleNode)
-          .around(sessionRuleDefaults);
-
   @Captor private ArgumentCaptor<ILoggingEvent> loggingEventCaptor;
   @Mock private Appender<ILoggingEvent> appender;
   private Logger logger;
   private Level oldLevel;
 
-  @Before
+  @BeforeEach
   public void setup() {
     logger = (Logger) LoggerFactory.getLogger(RequestLogger.class);
     oldLevel = logger.getLevel();
@@ -201,7 +200,7 @@ public class RequestLoggerIT {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
     logger.setLevel(oldLevel);
@@ -210,10 +209,10 @@ public class RequestLoggerIT {
   @Test
   public void should_log_successful_request() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
+    simulacronExtension.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleRequest.session().execute(QUERY);
+    sessionExtensionRequest.session().execute(QUERY);
 
     // Then
     verify(appender, timeout(5000)).doAppend(loggingEventCaptor.capture());
@@ -225,10 +224,10 @@ public class RequestLoggerIT {
   @Test
   public void should_log_successful_request_with_defaults() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
+    simulacronExtension.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleDefaults.session().execute(QUERY);
+    sessionExtensionDefaults.session().execute(QUERY);
 
     // Then
     verify(appender, timeout(5000)).doAppend(loggingEventCaptor.capture());
@@ -240,11 +239,11 @@ public class RequestLoggerIT {
   @Test
   public void should_log_failed_request_with_stack_trace() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(serverError("test")));
+    simulacronExtension.cluster().prime(when(QUERY).then(serverError("test")));
 
     // When
     try {
-      sessionRuleRequest.session().execute(QUERY);
+      sessionExtensionRequest.session().execute(QUERY);
       fail("Expected a ServerError");
     } catch (ServerError error) {
       // expected
@@ -263,11 +262,11 @@ public class RequestLoggerIT {
   @Test
   public void should_log_failed_request_with_stack_trace_with_defaults() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(serverError("test")));
+    simulacronExtension.cluster().prime(when(QUERY).then(serverError("test")));
 
     // When
     try {
-      sessionRuleDefaults.session().execute(QUERY);
+      sessionExtensionDefaults.session().execute(QUERY);
       fail("Expected a ServerError");
     } catch (ServerError error) {
       // expected
@@ -284,11 +283,11 @@ public class RequestLoggerIT {
   @Test
   public void should_log_failed_request_without_stack_trace() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(serverError("test")));
+    simulacronExtension.cluster().prime(when(QUERY).then(serverError("test")));
 
     // When
     try {
-      sessionRuleRequest
+      sessionExtensionRequest
           .session()
           .execute(SimpleStatement.builder(QUERY).setExecutionProfileName("no-traces").build());
       fail("Expected a ServerError");
@@ -308,10 +307,10 @@ public class RequestLoggerIT {
   @Test
   public void should_log_slow_request() {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
+    simulacronExtension.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleRequest
+    sessionExtensionRequest
         .session()
         .execute(SimpleStatement.builder(QUERY).setExecutionProfileName("low-threshold").build());
 
@@ -325,10 +324,10 @@ public class RequestLoggerIT {
   @Test
   public void should_not_log_when_disabled() throws InterruptedException {
     // Given
-    simulacronRule.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
+    simulacronExtension.cluster().prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleRequest
+    sessionExtensionRequest
         .session()
         .execute(SimpleStatement.builder(QUERY).setExecutionProfileName("no-logs").build());
 
@@ -341,21 +340,21 @@ public class RequestLoggerIT {
   @Test
   public void should_log_failed_nodes_on_successful_request() {
     // Given
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(0)
         .prime(when(QUERY).then(unavailable(ConsistencyLevel.ONE, 1, 3)));
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(1)
         .prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(2)
         .prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleNode
+    sessionExtensionNode
         .session()
         // use the sorting LBP here to ensure that node 0 is always hit first
         .execute(SimpleStatement.builder(QUERY).setExecutionProfileName("sorting-lbp").build());
@@ -377,21 +376,21 @@ public class RequestLoggerIT {
 
   @Test
   public void should_log_successful_nodes_on_successful_request() {
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(0)
         .prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(1)
         .prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
-    simulacronRule
+    simulacronExtension
         .cluster()
         .node(2)
         .prime(when(QUERY).then(rows().row("release_version", "3.0.0")));
 
     // When
-    sessionRuleNode.session().execute(QUERY);
+    sessionExtensionNode.session().execute(QUERY);
 
     // Then
     verify(appender, new Timeout(5000, VerificationModeFactory.times(2)))

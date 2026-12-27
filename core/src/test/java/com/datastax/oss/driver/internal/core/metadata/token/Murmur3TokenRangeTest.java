@@ -19,7 +19,7 @@ package com.datastax.oss.driver.internal.core.metadata.token;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** @see TokenRangeTest */
 public class Murmur3TokenRangeTest {

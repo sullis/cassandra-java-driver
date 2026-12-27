@@ -28,20 +28,19 @@ import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.UnsupportedProtocolVersionException;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Covers protocol negotiation for the initial connection to the first contact point. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ProtocolVersionInitialNegotiationIT {
 
-  @Rule public CcmRule ccm = CcmRule.getInstance();
+  @RegisterExtension public CcmExtension ccm = CcmExtension.getInstance();
 
   @BackendRequirement(
       type = BackendType.CASSANDRA,

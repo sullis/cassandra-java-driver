@@ -26,16 +26,15 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.metadata.schema.FunctionMetadata;
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Objects;
 import java.util.Optional;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -43,18 +42,20 @@ import org.junit.rules.TestRule;
     description = "DSE 5.0+ required function/aggregate support")
 public class DseFunctionMetadataIT extends AbstractMetadataIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static final Version DSE_6_0_0 = Objects.requireNonNull(Version.parse("6.0.0"));
 
   @Override
-  public SessionRule<CqlSession> getSessionRule() {
-    return DseFunctionMetadataIT.SESSION_RULE;
+  public SessionExtension<CqlSession> getSessionExtension() {
+    return DseFunctionMetadataIT.SESSION_EXTENSION;
   }
 
   @Test
@@ -233,9 +234,9 @@ public class DseFunctionMetadataIT extends AbstractMetadataIT {
   }
 
   private static boolean isDse6OrHigher() {
-    assumeThat(CCM_RULE.isDistributionOf(BackendType.DSE))
+    assumeThat(CCM_EXTENSION.isDistributionOf(BackendType.DSE))
         .describedAs("DSE required for DseFunctionMetadata tests")
         .isTrue();
-    return CCM_RULE.getDistributionVersion().compareTo(DSE_6_0_0) >= 0;
+    return CCM_EXTENSION.getDistributionVersion().compareTo(DSE_6_0_0) >= 0;
   }
 }

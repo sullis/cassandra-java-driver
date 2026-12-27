@@ -24,23 +24,20 @@ import com.datastax.dse.driver.Assertions;
 import com.datastax.dse.driver.internal.core.graph.binary.buffer.DseNettyBufferFactory;
 import com.datastax.oss.driver.internal.core.protocol.ByteBufPrimitiveCodecTest;
 import com.datastax.oss.protocol.internal.util.Bytes;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 import org.apache.tinkerpop.gremlin.structure.io.Buffer;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Note: like {@link ByteBufPrimitiveCodecTest} we don't test trivial methods that simply delegate
  * to the underlying Buffer, nor default implementations inherited from {@link
  * com.datastax.oss.protocol.internal.PrimitiveCodec}.
  */
-@RunWith(DataProviderRunner.class)
 public class TinkerpopBufferPrimitiveCodecTest {
 
   private static final DseNettyBufferFactory factory = new DseNettyBufferFactory();
@@ -189,7 +186,6 @@ public class TinkerpopBufferPrimitiveCodecTest {
     assertThat(Bytes.toHexString(codec.readShortBytes(source))).isEqualTo("0xcafebabe");
   }
 
-  @DataProvider
   public static Object[][] bufferTypes() {
     return new Object[][] {
       {(Supplier<Buffer>) factory::heap},
@@ -198,8 +194,8 @@ public class TinkerpopBufferPrimitiveCodecTest {
     };
   }
 
-  @Test
-  @UseDataProvider("bufferTypes")
+  @ParameterizedTest
+  @MethodSource("bufferTypes")
   public void should_read_string(Supplier<Buffer> supplier) {
     Buffer source =
         factory.withBytes(

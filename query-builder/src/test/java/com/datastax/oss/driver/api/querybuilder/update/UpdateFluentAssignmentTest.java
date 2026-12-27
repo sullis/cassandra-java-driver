@@ -26,7 +26,7 @@ import com.datastax.oss.driver.api.querybuilder.Literal;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class UpdateFluentAssignmentTest {
 

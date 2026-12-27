@@ -27,14 +27,12 @@ import com.datastax.oss.driver.internal.core.protocol.Lz4Compressor;
 import com.datastax.oss.driver.internal.core.protocol.SnappyCompressor;
 import com.datastax.oss.protocol.internal.Compressor;
 import com.datastax.oss.protocol.internal.NoopCompressor;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-@RunWith(DataProviderRunner.class)
 public class DefaultDriverContextTest {
 
   private DefaultDriverContext buildMockedContext(Optional<String> compressionOption) {
@@ -53,15 +51,15 @@ public class DefaultDriverContextTest {
     assertThat(compressor).isInstanceOf(expectedClz);
   }
 
-  @Test
-  @DataProvider({"lz4", "lZ4", "Lz4", "LZ4"})
+  @ParameterizedTest
+  @CsvSource({"lz4", "lZ4", "Lz4", "LZ4"})
   public void should_create_lz4_compressor(String name) {
 
     doCreateCompressorTest(Optional.of(name), Lz4Compressor.class);
   }
 
-  @Test
-  @DataProvider({"snappy", "SNAPPY", "sNaPpY", "SNapPy"})
+  @ParameterizedTest
+  @CsvSource({"snappy", "SNAPPY", "sNaPpY", "SNapPy"})
   public void should_create_snappy_compressor(String name) {
 
     doCreateCompressorTest(Optional.of(name), SnappyCompressor.class);
@@ -73,8 +71,8 @@ public class DefaultDriverContextTest {
     doCreateCompressorTest(Optional.empty(), NoopCompressor.class);
   }
 
-  @Test
-  @DataProvider({"none", "NONE", "NoNe", "nONe"})
+  @ParameterizedTest
+  @CsvSource({"none", "NONE", "NoNe", "nONe"})
   public void should_create_noop_compressor_if_defined_as_none(String name) {
 
     doCreateCompressorTest(Optional.of(name), NoopCompressor.class);

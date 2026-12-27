@@ -37,7 +37,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.DseTestFixtures;
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.cql.continuous.ContinuousAsyncResultSet;
@@ -58,20 +57,21 @@ import com.datastax.oss.driver.internal.core.util.concurrent.CapturingTimer.Capt
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Iterator;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandlerTestBase {
 
   private static final Pattern LOG_PREFIX_PER_REQUEST = Pattern.compile("test\\|\\d*\\|\\d");
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_complete_single_page_result(DseProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
         continuousHarnessBuilder()
@@ -105,8 +105,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_complete_multi_page_result(DseProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
         continuousHarnessBuilder().withProtocolVersion(version);
@@ -164,8 +164,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_fail_if_no_node_available(DseProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
         continuousHarnessBuilder()
@@ -186,8 +186,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allOssProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allOssProtocolVersions")
   public void should_throw_if_protocol_version_does_not_support_continuous_paging(
       ProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
@@ -211,8 +211,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_time_out_if_first_page_takes_too_long(DseProtocolVersion version)
       throws Exception {
     RequestHandlerTestHarness.Builder builder =
@@ -245,8 +245,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_time_out_if_other_page_takes_too_long(DseProtocolVersion version)
       throws Exception {
     RequestHandlerTestHarness.Builder builder =
@@ -292,8 +292,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_cancel_future_if_session_cancelled(DseProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
         continuousHarnessBuilder().withProtocolVersion(version);
@@ -317,8 +317,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_cancel_session_if_future_cancelled(DseProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
         continuousHarnessBuilder().withProtocolVersion(version);
@@ -337,8 +337,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_not_cancel_session_if_future_cancelled_but_already_done(
       DseProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
@@ -451,8 +451,8 @@ public class ContinuousCqlRequestHandlerTest extends ContinuousCqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_invoke_request_tracker(DseProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
         continuousHarnessBuilder()

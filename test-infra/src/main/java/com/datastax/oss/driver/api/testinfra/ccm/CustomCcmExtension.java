@@ -22,20 +22,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A rule that creates a ccm cluster that can be used in a test. This should be used if you plan on
- * creating clusters with unique configurations, such as using multiple nodes, authentication, ssl
- * and so on. If you do not plan on doing this at all in your tests, consider using {@link CcmRule}
- * which creates a global single node CCM cluster that may be shared among tests.
+ * A JUnit Jupiter extension that creates a CCM cluster that can be used in a test. This should be
+ * used if you plan on creating clusters with unique configurations, such as using multiple nodes,
+ * authentication, ssl and so on. If you do not plan on doing this at all in your tests, consider
+ * using {@link CcmExtension} which creates a global single node CCM cluster that may be shared
+ * among tests.
  *
- * <p>Note that this rule should be considered mutually exclusive with {@link CcmRule}. Creating
- * instances of these rules can create resource issues.
+ * <p>Note that this extension should be considered mutually exclusive with {@link CcmExtension}.
+ * Creating instances of both can create resource issues.
  */
-public class CustomCcmRule extends BaseCcmRule {
+public class CustomCcmExtension extends BaseCcmExtension {
 
-  private static final Logger LOG = LoggerFactory.getLogger(CustomCcmRule.class);
-  private static final AtomicReference<CustomCcmRule> CURRENT = new AtomicReference<>();
+  private static final Logger LOG = LoggerFactory.getLogger(CustomCcmExtension.class);
 
-  CustomCcmRule(CcmBridge ccmBridge) {
+  /** The custom CCM resource currently in use, so that only one custom cluster runs at a time. */
+  private static final AtomicReference<CustomCcmExtension> CURRENT = new AtomicReference<>();
+
+  CustomCcmExtension(CcmBridge ccmBridge) {
     super(ccmBridge);
   }
 
@@ -45,21 +48,22 @@ public class CustomCcmRule extends BaseCcmRule {
       try {
         super.before();
       } catch (Exception e) {
-        // ExternalResource will not call after() when before() throws an exception
+        // after() is not called when before() throws an exception.
         // Let's try and clean up and release the lock we have in CURRENT
         LOG.warn(
-            "Error in CustomCcmRule before() method, attempting to clean up leftover state", e);
+            "Error in CustomCcmExtension before() method, attempting to clean up leftover state",
+            e);
         try {
           after();
         } catch (Exception e1) {
-          LOG.warn("Error cleaning up CustomCcmRule before() failure", e1);
+          LOG.warn("Error cleaning up CustomCcmExtension before() failure", e1);
           e.addSuppressed(e1);
         }
         throw e;
       }
     } else if (CURRENT.get() != this) {
       throw new IllegalStateException(
-          "Attempting to use a Ccm rule while another is in use.  This is disallowed");
+          "Attempting to use a Ccm extension while another is in use.  This is disallowed");
     }
   }
 
@@ -70,10 +74,6 @@ public class CustomCcmRule extends BaseCcmRule {
     } finally {
       CURRENT.compareAndSet(this, null);
     }
-  }
-
-  public CcmBridge getCcmBridge() {
-    return ccmBridge;
   }
 
   public static Builder builder() {
@@ -134,8 +134,8 @@ public class CustomCcmRule extends BaseCcmRule {
       return this;
     }
 
-    public CustomCcmRule build() {
-      return new CustomCcmRule(bridgeBuilder.build());
+    public CustomCcmExtension build() {
+      return new CustomCcmExtension(bridgeBuilder.build());
     }
   }
 }

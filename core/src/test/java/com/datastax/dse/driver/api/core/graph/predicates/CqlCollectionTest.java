@@ -30,7 +30,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CqlCollectionTest {
 

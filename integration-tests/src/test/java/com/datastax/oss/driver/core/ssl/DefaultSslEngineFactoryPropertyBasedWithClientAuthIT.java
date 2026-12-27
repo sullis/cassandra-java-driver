@@ -21,19 +21,19 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import com.datastax.oss.driver.internal.core.ssl.DefaultSslEngineFactory;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class DefaultSslEngineFactoryPropertyBasedWithClientAuthIT {
 
-  @ClassRule
-  public static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withSslAuth().build();
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withSslAuth().build();
 
   @Test
   public void should_connect_with_ssl_using_client_auth() {
@@ -50,7 +50,7 @@ public class DefaultSslEngineFactoryPropertyBasedWithClientAuthIT {
             .withClass(DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS, DefaultSslEngineFactory.class)
             .withBoolean(DefaultDriverOption.SSL_HOSTNAME_VALIDATION, false)
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       session.execute("select * from system.local");
     }
   }

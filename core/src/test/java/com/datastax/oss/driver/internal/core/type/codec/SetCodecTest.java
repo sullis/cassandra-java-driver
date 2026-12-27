@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
@@ -29,8 +30,8 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -38,7 +39,7 @@ public class SetCodecTest extends CodecTestBase<Set<Integer>> {
 
   @Mock private TypeCodec<Integer> elementCodec;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -140,8 +141,8 @@ public class SetCodecTest extends CodecTestBase<Set<Integer>> {
     assertThat(parse("{a,b,c}")).containsExactly(1, 2, 3);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_malformed_set() {
-    parse("not a set");
+    assertThatThrownBy(() -> parse("not a set")).isInstanceOf(IllegalArgumentException.class);
   }
 }

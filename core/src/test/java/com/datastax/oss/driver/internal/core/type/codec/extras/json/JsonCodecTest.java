@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.type.codec.extras.json;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
@@ -31,8 +32,8 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.Set;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class JsonCodecTest extends CodecTestBase<Set<InetAddress>> {
 
@@ -51,7 +52,7 @@ public class JsonCodecTest extends CodecTestBase<Set<InetAddress>> {
     }
   }
 
-  @Before
+  @BeforeEach
   public void setup() {
     this.codec = ExtraTypeCodecs.json(GenericType.setOf(GenericType.INET_ADDRESS));
   }
@@ -89,9 +90,10 @@ public class JsonCodecTest extends CodecTestBase<Set<InetAddress>> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a JSON string");
+    assertThatThrownBy(() -> parse("not a JSON string"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

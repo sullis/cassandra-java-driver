@@ -41,42 +41,43 @@ import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.PropertyStrategy;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Objects;
 import java.util.UUID;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ImmutableEntityIT extends InventoryITBase {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static final UUID PRODUCT_2D_ID = UUID.randomUUID();
 
   private static ImmutableProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     SchemaChangeSynchronizer.withLock(
         () -> {
-          for (String query : createStatements(CCM_RULE)) {
+          for (String query : createStatements(CCM_EXTENSION)) {
             session.execute(
                 SimpleStatement.builder(query)
-                    .setExecutionProfile(SESSION_RULE.slowProfile())
+                    .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                     .build());
           }
         });
@@ -94,7 +95,7 @@ public class ImmutableEntityIT extends InventoryITBase {
         dimensions2d.newValue(12, 34));
 
     InventoryMapper mapper = InventoryMapper.builder(session).build();
-    dao = mapper.immutableProductDao(SESSION_RULE.keyspace());
+    dao = mapper.immutableProductDao(SESSION_EXTENSION.keyspace());
   }
 
   @Test
@@ -115,7 +116,7 @@ public class ImmutableEntityIT extends InventoryITBase {
             UUID.randomUUID(), "mock description", new ImmutableDimensions(1, 2, 3), -1);
     dao.save(originalProduct);
     Row row =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 "SELECT id, description, dimensions, writetime(description) AS writetime, now() "
@@ -132,7 +133,7 @@ public class ImmutableEntityIT extends InventoryITBase {
   @Test
   public void should_map_immutable_entity_from_partial_row_when_lenient() {
     Row row =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute("SELECT id, dimensions FROM product2d WHERE id = ?", PRODUCT_2D_ID)
             .one();
@@ -150,7 +151,7 @@ public class ImmutableEntityIT extends InventoryITBase {
             UUID.randomUUID(), "mock description", new ImmutableDimensions(1, 2, 3), -1);
     dao.save(originalProduct);
     Row row =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute("SELECT dimensions FROM product WHERE id = ?", originalProduct.id())
             .one();
@@ -162,7 +163,7 @@ public class ImmutableEntityIT extends InventoryITBase {
   @Test
   public void should_map_immutable_entity_from_partial_udt_when_lenient() {
     Row row =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute("SELECT dimensions FROM product2d WHERE id = ?", PRODUCT_2D_ID)
             .one();

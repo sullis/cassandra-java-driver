@@ -26,15 +26,14 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DriverTimeoutException;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.time.Duration;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -42,19 +41,22 @@ import org.junit.rules.TestRule;
     description = "DSE 5 required for Graph")
 public class GraphTimeoutsIT {
 
-  public static CustomCcmRule ccmRule = CustomCcmRule.builder().withDseWorkloads("graph").build();
+  @RegisterExtension
+  @Order(1)
+  public static CustomCcmExtension ccmExtension =
+      CustomCcmExtension.builder().withDseWorkloads("graph").build();
 
-  public static SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule).withCreateGraph().build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  public static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).withCreateGraph().build();
 
   @Test
   public void should_have_driver_wait_indefinitely_by_default_and_server_return_timeout_response() {
     Duration serverTimeout = Duration.ofSeconds(1);
 
     DriverExecutionProfile drivertest1 =
-        sessionRule
+        sessionExtension
             .session()
             .getContext()
             .getConfig()
@@ -63,7 +65,7 @@ public class GraphTimeoutsIT {
 
     // We could have done with the server's default but it's 30 secs so the test would have taken at
     // least that time. So we simulate a server timeout change.
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             newInstance(
@@ -74,7 +76,7 @@ public class GraphTimeoutsIT {
 
     try {
       // The driver should wait indefinitely, but the server should timeout first.
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               newInstance("java.util.concurrent.TimeUnit.MILLISECONDS.sleep(35000L);1+1")
@@ -96,7 +98,7 @@ public class GraphTimeoutsIT {
     Duration clientTimeout = Duration.ofSeconds(10);
 
     DriverExecutionProfile drivertest2 =
-        sessionRule
+        sessionExtension
             .session()
             .getContext()
             .getConfig()
@@ -104,7 +106,7 @@ public class GraphTimeoutsIT {
             .withString(DseDriverOption.GRAPH_TRAVERSAL_SOURCE, "drivertest2")
             .withDuration(DseDriverOption.GRAPH_TIMEOUT, clientTimeout);
 
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             newInstance(
@@ -115,7 +117,7 @@ public class GraphTimeoutsIT {
 
     try {
       // The driver should wait 32 secs, but the server should timeout first.
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               newInstance("java.util.concurrent.TimeUnit.MILLISECONDS.sleep(35000L);1+1")
@@ -137,7 +139,7 @@ public class GraphTimeoutsIT {
     Duration clientTimeout = Duration.ofSeconds(1);
 
     DriverExecutionProfile drivertest3 =
-        sessionRule
+        sessionExtension
             .session()
             .getContext()
             .getConfig()
@@ -147,7 +149,7 @@ public class GraphTimeoutsIT {
     // We could have done with the server's default but it's 30 secs so the test would have taken at
     // least that time. Also, we don't want to rely on server's default. So we simulate a server
     // timeout change.
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             ScriptGraphStatement.newInstance(
@@ -159,7 +161,7 @@ public class GraphTimeoutsIT {
     try {
       // The timeout on the request is lower than what's defined server side, so it should be taken
       // into account.
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               ScriptGraphStatement.newInstance(

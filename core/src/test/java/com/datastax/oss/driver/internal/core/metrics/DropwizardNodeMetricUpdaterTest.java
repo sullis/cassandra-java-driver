@@ -34,17 +34,14 @@ import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
 import com.datastax.oss.driver.api.core.metrics.NodeMetric;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Set;
 import java.util.function.Supplier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DropwizardNodeMetricUpdaterTest {
 
   @Test
@@ -103,8 +100,8 @@ public class DropwizardNodeMetricUpdaterTest {
                 AbstractMetricUpdater.MIN_EXPIRE_AFTER));
   }
 
-  @Test
-  @UseDataProvider(value = "acceptableEvictionTimes")
+  @ParameterizedTest
+  @MethodSource("acceptableEvictionTimes")
   public void should_not_log_warning_when_provided_eviction_time_setting_is_acceptable(
       Duration expireAfter) {
     // given
@@ -152,7 +149,6 @@ public class DropwizardNodeMetricUpdaterTest {
     verify(logger.appender, timeout(500).times(0)).doAppend(logger.loggingEventCaptor.capture());
   }
 
-  @DataProvider
   public static Object[][] acceptableEvictionTimes() {
     return new Object[][] {
       {AbstractMetricUpdater.MIN_EXPIRE_AFTER},

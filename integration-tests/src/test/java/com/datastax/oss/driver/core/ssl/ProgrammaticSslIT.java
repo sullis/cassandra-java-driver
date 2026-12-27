@@ -21,7 +21,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.ssl.ProgrammaticSslEngineFactory;
 import com.datastax.oss.driver.api.core.ssl.SslEngineFactory;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -31,12 +31,14 @@ import java.security.SecureRandom;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class ProgrammaticSslIT {
 
-  @ClassRule public static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withSsl().build();
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withSsl().build();
 
   @Test
   public void should_connect_with_programmatic_factory() {
@@ -44,7 +46,7 @@ public class ProgrammaticSslIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.baseBuilder()
-                .addContactEndPoints(CCM_RULE.getContactPoints())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
                 .withSslEngineFactory(factory)
                 .build()) {
       session.execute("select * from system.local");
@@ -57,7 +59,7 @@ public class ProgrammaticSslIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.baseBuilder()
-                .addContactEndPoints(CCM_RULE.getContactPoints())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
                 .withSslContext(sslContext)
                 .build()) {
       session.execute("select * from system.local");

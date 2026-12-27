@@ -33,7 +33,6 @@ import com.datastax.oss.driver.internal.core.type.UserDefinedTypeBuilder;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
-import com.tngtech.java.junit.dataprovider.DataProvider;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.Inet4Address;
@@ -49,7 +48,6 @@ import java.util.UUID;
 @SuppressWarnings("unused")
 public class CachingCodecRegistryTestDataProviders {
 
-  @DataProvider
   public static Object[][] primitiveCodecs() {
     return new Object[][] {
       {TypeCodecs.BOOLEAN},
@@ -75,7 +73,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] primitiveCodecsWithValues() throws UnknownHostException {
     return new Object[][] {
       {true, TypeCodecs.BOOLEAN},
@@ -98,7 +95,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] primitiveCodecsWithCqlTypesAndValues() throws UnknownHostException {
     return new Object[][] {
       {DataTypes.BOOLEAN, true, TypeCodecs.BOOLEAN},
@@ -121,7 +117,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] collectionsWithCqlAndJavaTypes()
       throws UnknownHostException, ClassNotFoundException {
     TupleType tupleType = DataTypes.tupleOf(DataTypes.INT, DataTypes.listOf(DataTypes.TEXT));
@@ -360,7 +355,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] emptyCollectionsWithCqlAndJavaTypes() {
     TupleType tupleType = DataTypes.tupleOf(DataTypes.INT, DataTypes.listOf(DataTypes.TEXT));
     UserDefinedType userType =
@@ -557,7 +551,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] collectionsWithNullElements() {
     return new Object[][] {
       {
@@ -588,7 +581,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] tuplesWithCqlTypes() {
     TupleType tupleType1 = DataTypes.tupleOf(DataTypes.INT, DataTypes.TEXT);
     TupleType tupleType2 = DataTypes.tupleOf(DataTypes.INT, DataTypes.listOf(DataTypes.TEXT));
@@ -605,7 +597,6 @@ public class CachingCodecRegistryTestDataProviders {
     };
   }
 
-  @DataProvider
   public static Object[][] udtsWithCqlTypes() {
     UserDefinedType userType1 =
         new UserDefinedTypeBuilder(

@@ -33,17 +33,17 @@ import com.datastax.oss.driver.api.core.metadata.schema.TableMetadata;
 import com.datastax.oss.driver.api.core.metadata.schema.ViewMetadata;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.Strict.class)
+@ExtendWith(MockitoExtension.class)
 public class MultiplexingSchemaChangeListenerTest {
 
   @Mock private SchemaChangeListener child1;
@@ -62,7 +62,7 @@ public class MultiplexingSchemaChangeListenerTest {
   private Logger logger;
   private Level initialLogLevel;
 
-  @Before
+  @BeforeEach
   public void addAppenders() {
     logger = (Logger) LoggerFactory.getLogger(MultiplexingSchemaChangeListener.class);
     initialLogLevel = logger.getLevel();
@@ -70,7 +70,7 @@ public class MultiplexingSchemaChangeListenerTest {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void removeAppenders() {
     logger.detachAppender(appender);
     logger.setLevel(initialLogLevel);

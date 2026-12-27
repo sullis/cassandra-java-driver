@@ -28,6 +28,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.datastax.oss.driver.internal.core.ssl.SniSslEngineFactory;
 import com.fasterxml.jackson.core.JsonParseException;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.common.JettySettings;
 import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.http.AdminRequestHandler;
@@ -35,7 +37,6 @@ import com.github.tomakehurst.wiremock.http.HttpServer;
 import com.github.tomakehurst.wiremock.http.HttpServerFactory;
 import com.github.tomakehurst.wiremock.http.StubRequestHandler;
 import com.github.tomakehurst.wiremock.jetty9.JettyHttpServer;
-import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import com.google.common.base.Joiner;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -51,19 +52,20 @@ import org.eclipse.jetty.server.ConnectionFactory;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class CloudConfigFactoryTest {
 
   private static final String BUNDLE_PATH = "/config/cloud/creds.zip";
 
-  @Rule
-  public WireMockRule wireMockRule =
-      new WireMockRule(
+  // A fresh server for each test, with the static WireMock client (stubFor...) pointed at it.
+  private final WireMockServer wireMockServer =
+      new WireMockServer(
           wireMockConfig()
               .httpsPort(30443)
               .dynamicPort()
@@ -73,6 +75,17 @@ public class CloudConfigFactoryTest {
               .keystorePassword("fakePasswordForTests")
               .trustStorePath(path("/config/cloud/trustStore.jks").toString())
               .trustStorePassword("fakePasswordForTests2"));
+
+  @BeforeEach
+  public void startWireMock() {
+    wireMockServer.start();
+    WireMock.configureFor("localhost", wireMockServer.port());
+  }
+
+  @AfterEach
+  public void stopWireMock() {
+    wireMockServer.stop();
+  }
 
   public CloudConfigFactoryTest() throws URISyntaxException {}
 
@@ -94,7 +107,7 @@ public class CloudConfigFactoryTest {
     mockHttpSecureBundle(secureBundle());
     mockProxyMetadataService(jsonMetadata());
     // when
-    URL configFile = new URL("http", "localhost", wireMockRule.port(), BUNDLE_PATH);
+    URL configFile = new URL("http", "localhost", wireMockServer.port(), BUNDLE_PATH);
     CloudConfigFactory cloudConfigFactory = new CloudConfigFactory();
     CloudConfig cloudConfig = cloudConfigFactory.createCloudConfig(configFile);
     // then
@@ -106,7 +119,7 @@ public class CloudConfigFactoryTest {
     // given
     stubFor(any(urlEqualTo(BUNDLE_PATH)).willReturn(aResponse().withStatus(404)));
     // when
-    URL configFile = new URL("http", "localhost", wireMockRule.port(), BUNDLE_PATH);
+    URL configFile = new URL("http", "localhost", wireMockServer.port(), BUNDLE_PATH);
     CloudConfigFactory cloudConfigFactory = new CloudConfigFactory();
     Throwable t = catchThrowable(() -> cloudConfigFactory.createCloudConfig(configFile));
     assertThat(t)
@@ -119,7 +132,7 @@ public class CloudConfigFactoryTest {
     // given
     mockHttpSecureBundle("not a zip file".getBytes(StandardCharsets.UTF_8));
     // when
-    URL configFile = new URL("http", "localhost", wireMockRule.port(), BUNDLE_PATH);
+    URL configFile = new URL("http", "localhost", wireMockServer.port(), BUNDLE_PATH);
     CloudConfigFactory cloudConfigFactory = new CloudConfigFactory();
     Throwable t = catchThrowable(() -> cloudConfigFactory.createCloudConfig(configFile));
     assertThat(t)
@@ -133,7 +146,7 @@ public class CloudConfigFactoryTest {
     mockHttpSecureBundle(secureBundle());
     stubFor(any(urlPathEqualTo("/metadata")).willReturn(aResponse().withStatus(404)));
     // when
-    URL configFile = new URL("http", "localhost", wireMockRule.port(), BUNDLE_PATH);
+    URL configFile = new URL("http", "localhost", wireMockServer.port(), BUNDLE_PATH);
     CloudConfigFactory cloudConfigFactory = new CloudConfigFactory();
     Throwable t = catchThrowable(() -> cloudConfigFactory.createCloudConfig(configFile));
     assertThat(t).isInstanceOf(FileNotFoundException.class).hasMessageContaining("metadata");
@@ -145,7 +158,7 @@ public class CloudConfigFactoryTest {
     mockHttpSecureBundle(secureBundle());
     mockProxyMetadataService("not a valid json payload");
     // when
-    URL configFile = new URL("http", "localhost", wireMockRule.port(), BUNDLE_PATH);
+    URL configFile = new URL("http", "localhost", wireMockServer.port(), BUNDLE_PATH);
     CloudConfigFactory cloudConfigFactory = new CloudConfigFactory();
     Throwable t = catchThrowable(() -> cloudConfigFactory.createCloudConfig(configFile));
     assertThat(t).isInstanceOf(JsonParseException.class).hasMessageContaining("Unrecognized token");

@@ -31,7 +31,7 @@ import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.context.EventBus;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.DefaultNode;
@@ -39,21 +39,18 @@ import com.datastax.oss.driver.internal.core.metadata.NodeStateEvent;
 import com.datastax.oss.driver.internal.core.metrics.AbstractMetricUpdater;
 import com.datastax.oss.driver.internal.core.metrics.DefaultMetricIdGenerator;
 import com.datastax.oss.driver.internal.core.metrics.TaggingMetricIdGenerator;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public abstract class MetricsITBase {
 
   protected static final List<DefaultSessionMetric> ENABLED_SESSION_METRICS =
@@ -62,7 +59,7 @@ public abstract class MetricsITBase {
   protected static final List<DefaultNodeMetric> ENABLED_NODE_METRICS =
       Arrays.asList(DefaultNodeMetric.values());
 
-  protected abstract SimulacronRule simulacron();
+  protected abstract SimulacronExtension simulacron();
 
   protected abstract Object newMetricRegistry();
 
@@ -75,22 +72,22 @@ public abstract class MetricsITBase {
   protected abstract void assertNodeMetricsNotEvicted(CqlSession session, Node node)
       throws Exception;
 
-  @Before
+  @BeforeEach
   public void resetSimulacron() {
     simulacron().cluster().clearLogs();
     simulacron().cluster().clearPrimes(true);
   }
 
-  @Test
-  @UseDataProvider("descriptorsAndPrefixes")
+  @ParameterizedTest
+  @MethodSource("descriptorsAndPrefixes")
   public void should_expose_metrics_if_enabled_and_clear_metrics_if_closed(
       Class<?> metricIdGenerator, String prefix) {
 
     Object registry = newMetricRegistry();
-    Assume.assumeFalse(
-        "Cannot use metric tags with Dropwizard",
+    Assumptions.assumeFalse(
         metricIdGenerator.getSimpleName().contains("Tagging")
-            && getMetricsFactoryClass().contains("Dropwizard"));
+            && getMetricsFactoryClass().contains("Dropwizard"),
+        "Cannot use metric tags with Dropwizard");
 
     DriverConfigLoader loader =
         allMetricsEnabled()
@@ -114,7 +111,6 @@ public abstract class MetricsITBase {
     }
   }
 
-  @DataProvider
   public static Object[][] descriptorsAndPrefixes() {
     return new Object[][] {
       new Object[] {DefaultMetricIdGenerator.class, ""},

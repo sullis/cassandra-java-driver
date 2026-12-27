@@ -18,12 +18,13 @@
 package com.datastax.dse.driver.api.core.graph.predicates;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.dse.driver.api.core.data.geometry.LineString;
 import com.datastax.dse.driver.api.core.data.geometry.Point;
 import com.datastax.dse.driver.api.core.data.geometry.Polygon;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class GeoTest {
 
@@ -74,14 +75,15 @@ public class GeoTest {
         .contains(Point.fromCoordinates(5, 6));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_line_string_if_not_enough_coordinates() {
-    Geo.lineString(1, 2);
+    assertThatThrownBy(() -> Geo.lineString(1, 2)).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_line_string_if_uneven_number_of_coordinates() {
-    Geo.lineString(1, 2, 3, 4, 5);
+    assertThatThrownBy(() -> Geo.lineString(1, 2, 3, 4, 5))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -96,13 +98,14 @@ public class GeoTest {
     assertThat(polygon.getInteriorRings()).isEmpty();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_polygon_if_not_enough_coordinates() {
-    Geo.polygon(1, 2, 3, 4);
+    assertThatThrownBy(() -> Geo.polygon(1, 2, 3, 4)).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_build_polygon_if_uneven_number_of_coordinates() {
-    Geo.polygon(1, 2, 3, 4, 5, 6, 7);
+    assertThatThrownBy(() -> Geo.polygon(1, 2, 3, 4, 5, 6, 7))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

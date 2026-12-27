@@ -22,11 +22,12 @@ import static com.datastax.oss.driver.api.core.metadata.schema.ClusteringOrder.D
 import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.selectFrom;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.data.CqlVector;
 import com.datastax.oss.driver.api.querybuilder.relation.Relation;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SelectOrderingTest {
 
@@ -47,12 +48,15 @@ public class SelectOrderingTest {
         .hasCql("SELECT * FROM foo WHERE k=1 ORDER BY c1 ASC,c2 DESC");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_when_provided_names_resolve_to_the_same_id() {
-    selectFrom("foo")
-        .all()
-        .where(Relation.column("k").isEqualTo(literal(1)))
-        .orderBy(ImmutableMap.of("c1", ASC, "C1", DESC));
+    assertThatThrownBy(
+            () ->
+                selectFrom("foo")
+                    .all()
+                    .where(Relation.column("k").isEqualTo(literal(1)))
+                    .orderBy(ImmutableMap.of("c1", ASC, "C1", DESC)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

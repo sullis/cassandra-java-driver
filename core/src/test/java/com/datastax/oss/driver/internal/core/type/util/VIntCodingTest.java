@@ -17,18 +17,14 @@
  */
 package com.datastax.oss.driver.internal.core.type.util;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class VIntCodingTest {
-  @DataProvider
   public static Object[] roundTripTestValues() {
     return new Integer[] {
       Integer.MAX_VALUE + 1,
@@ -60,27 +56,27 @@ public class VIntCodingTest {
   public void should_compute_unsigned_vint_size() {
     for (int i = 0; i < LONGS.length; i++) {
       long val = LONGS[i];
-      assertEquals(i + 1, VIntCoding.computeUnsignedVIntSize(val));
+      assertThat(VIntCoding.computeUnsignedVIntSize(val)).isEqualTo(i + 1);
     }
   }
 
-  @Test
-  @UseDataProvider("roundTripTestValues")
+  @ParameterizedTest
+  @MethodSource("roundTripTestValues")
   public void should_write_and_read_unsigned_vint_32(int value) {
     ByteBuffer bb = ByteBuffer.allocate(9);
 
     VIntCoding.writeUnsignedVInt32(value, bb);
     bb.flip();
-    assertEquals(value, VIntCoding.getUnsignedVInt32(bb, 0));
+    assertThat(VIntCoding.getUnsignedVInt32(bb, 0)).isEqualTo(value);
   }
 
-  @Test
-  @UseDataProvider("roundTripTestValues")
+  @ParameterizedTest
+  @MethodSource("roundTripTestValues")
   public void should_write_and_read_unsigned_vint(int value) {
     ByteBuffer bb = ByteBuffer.allocate(9);
 
     VIntCoding.writeUnsignedVInt(value, bb);
     bb.flip();
-    assertEquals(value, VIntCoding.getUnsignedVInt(bb, 0));
+    assertThat(VIntCoding.getUnsignedVInt(bb, 0)).isEqualTo(value);
   }
 }

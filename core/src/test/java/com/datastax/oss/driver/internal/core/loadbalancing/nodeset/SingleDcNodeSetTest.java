@@ -22,7 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SingleDcNodeSetTest {
 

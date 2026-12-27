@@ -26,19 +26,15 @@ import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collection;
 import java.util.Collections;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class InsightsSupportVerifierTest {
 
-  @Test
-  @UseDataProvider(value = "dseHostsProvider")
+  @ParameterizedTest
+  @MethodSource("dseHostsProvider")
   public void should_detect_DSE_versions_that_supports_insights(
       Collection<Node> hosts, boolean expected) {
     // when
@@ -48,7 +44,6 @@ public class InsightsSupportVerifierTest {
     assertThat(result).isEqualTo(expected);
   }
 
-  @DataProvider
   public static Object[][] dseHostsProvider() {
     Node dse605 = mock(Node.class);
     when(dse605.getExtras())

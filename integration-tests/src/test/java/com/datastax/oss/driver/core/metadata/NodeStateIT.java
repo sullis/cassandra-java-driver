@@ -42,10 +42,9 @@ import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.core.session.Session;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.DefaultEndPoint;
 import com.datastax.oss.driver.internal.core.metadata.DefaultNode;
@@ -74,30 +73,34 @@ import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@Category(ParallelizableTests.class)
-@RunWith(MockitoJUnitRunner.class)
+@Tag("ParallelizableTests")
+@ExtendWith(MockitoExtension.class)
 public class NodeStateIT {
 
-  private SimulacronRule simulacron = new SimulacronRule(ClusterSpec.builder().withNodes(2));
+  @RegisterExtension
+  @Order(1)
+  private SimulacronExtension simulacron =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2));
 
   private NodeStateListener nodeStateListener = mock(NodeStateListener.class);
   private InOrder inOrder;
 
-  private SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(simulacron)
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(simulacron)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.CONNECTION_POOL_LOCAL_SIZE, 2)
@@ -108,8 +111,6 @@ public class NodeStateIT {
                   .build())
           .withNodeStateListener(nodeStateListener)
           .build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(simulacron).around(sessionRule);
 
   private @Captor ArgumentCaptor<DefaultNode> nodeCaptor;
 
@@ -122,12 +123,12 @@ public class NodeStateIT {
   private DefaultNode metadataControlNode;
   private DefaultNode metadataRegularNode;
 
-  @Before
+  @BeforeEach
   public void setup() {
     inOrder = inOrder(nodeStateListener);
 
     AtomicBoolean nonInitialEvent = new AtomicBoolean(false);
-    driverContext = (InternalDriverContext) sessionRule.session().getContext();
+    driverContext = (InternalDriverContext) sessionExtension.session().getContext();
     driverContext
         .getEventBus()
         .register(
@@ -171,7 +172,7 @@ public class NodeStateIT {
     assertThat(simulacronControlNode).isNotNull();
     assertThat(simulacronRegularNode).isNotNull();
 
-    Metadata metadata = sessionRule.session().getMetadata();
+    Metadata metadata = sessionExtension.session().getMetadata();
     metadataControlNode =
         (DefaultNode)
             metadata
@@ -183,13 +184,14 @@ public class NodeStateIT {
                 .findNode(simulacronRegularNode.inetSocketAddress())
                 .orElseThrow(AssertionError::new);
 
-    // SessionRule uses all nodes as contact points, so we only get onUp notifications for them (no
+    // SessionExtension uses all nodes as contact points, so we only get onUp notifications for them
+    // (no
     // onAdd)
     inOrder.verify(nodeStateListener, timeout(500)).onUp(metadataControlNode);
     inOrder.verify(nodeStateListener, timeout(500)).onUp(metadataRegularNode);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     reset(nodeStateListener);
   }

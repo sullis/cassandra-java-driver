@@ -72,9 +72,6 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import com.datastax.oss.driver.shaded.guava.common.collect.Sets;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.netty.channel.DefaultEventLoop;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -89,11 +86,11 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
-@RunWith(DataProviderRunner.class)
 public class InsightsClientTest {
   private static final StackTraceElement[] EMPTY_STACK_TRACE = {};
   private static final Map<String, Object> EMPTY_OBJECT_MAP = Collections.emptyMap();
@@ -290,8 +287,8 @@ public class InsightsClientTest {
     await().atMost(1, SECONDS).until(() -> counter.get() >= 1);
   }
 
-  @Test
-  @UseDataProvider(value = "stackTraceProvider")
+  @ParameterizedTest
+  @MethodSource("stackTraceProvider")
   public void should_get_caller_of_create_cluster(StackTraceElement[] stackTrace, String expected) {
     // when
     String result = InsightsClient.getClusterCreateCaller(stackTrace);
@@ -333,7 +330,6 @@ public class InsightsClientTest {
     verify(insightsConfiguration, times(1)).isMonitorReportingEnabled();
   }
 
-  @DataProvider
   public static Object[][] stackTraceProvider() {
     StackTraceElement[] onlyInitCall =
         new StackTraceElement[] {

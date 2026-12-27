@@ -17,21 +17,24 @@
  */
 package com.datastax.oss.driver.core.ssl;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.ssl.DefaultSslEngineFactory;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class DefaultSslEngineFactoryWithClientAuthIT {
 
-  @ClassRule
-  public static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withSslAuth().build();
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withSslAuth().build();
 
   @Test
   public void should_connect_with_ssl_using_client_auth() {
@@ -52,26 +55,32 @@ public class DefaultSslEngineFactoryWithClientAuthIT {
                 DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
                 CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       session.execute("select * from system.local");
     }
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_with_ssl_using_client_auth_if_keystore_not_set() {
-    DriverConfigLoader loader =
-        SessionUtils.configLoaderBuilder()
-            .withClass(DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS, DefaultSslEngineFactory.class)
-            .withBoolean(DefaultDriverOption.SSL_HOSTNAME_VALIDATION, false)
-            .withString(
-                DefaultDriverOption.SSL_TRUSTSTORE_PATH,
-                CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_FILE.getAbsolutePath())
-            .withString(
-                DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
-                CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
-            .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              DriverConfigLoader loader =
+                  SessionUtils.configLoaderBuilder()
+                      .withClass(
+                          DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS,
+                          DefaultSslEngineFactory.class)
+                      .withBoolean(DefaultDriverOption.SSL_HOSTNAME_VALIDATION, false)
+                      .withString(
+                          DefaultDriverOption.SSL_TRUSTSTORE_PATH,
+                          CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_FILE.getAbsolutePath())
+                      .withString(
+                          DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
+                          CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
+                      .build();
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 }

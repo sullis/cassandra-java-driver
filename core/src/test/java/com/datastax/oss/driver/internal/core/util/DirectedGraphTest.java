@@ -18,8 +18,9 @@
 package com.datastax.oss.driver.internal.core.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DirectedGraphTest {
 
@@ -61,23 +62,31 @@ public class DirectedGraphTest {
     assertThat(g.topologicalSort()).containsExactly("G", "H", "E", "F", "D", "C", "B", "A");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_sort_if_graph_has_a_cycle() {
-    DirectedGraph<String> g = new DirectedGraph<>("A", "B", "C");
-    g.addEdge("A", "B");
-    g.addEdge("B", "C");
-    g.addEdge("C", "B");
+    assertThatThrownBy(
+            () -> {
+              DirectedGraph<String> g = new DirectedGraph<>("A", "B", "C");
+              g.addEdge("A", "B");
+              g.addEdge("B", "C");
+              g.addEdge("C", "B");
 
-    g.topologicalSort();
+              g.topologicalSort();
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_sort_if_graph_is_a_cycle() {
-    DirectedGraph<String> g = new DirectedGraph<>("A", "B", "C");
-    g.addEdge("A", "B");
-    g.addEdge("B", "C");
-    g.addEdge("C", "A");
+    assertThatThrownBy(
+            () -> {
+              DirectedGraph<String> g = new DirectedGraph<>("A", "B", "C");
+              g.addEdge("A", "B");
+              g.addEdge("B", "C");
+              g.addEdge("C", "A");
 
-    g.topologicalSort();
+              g.topologicalSort();
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

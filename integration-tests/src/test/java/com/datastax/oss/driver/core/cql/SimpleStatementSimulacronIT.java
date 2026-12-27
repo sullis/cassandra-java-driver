@@ -26,9 +26,8 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DefaultConsistencyLevel;
 import com.datastax.oss.driver.api.core.DriverTimeoutException;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Query;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -36,29 +35,29 @@ import com.datastax.oss.simulacron.common.cluster.QueryLog;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class SimpleStatementSimulacronIT {
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void clearPrimes() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   @Test
@@ -68,9 +67,9 @@ public class SimpleStatementSimulacronIT {
             .setConsistencyLevel(DefaultConsistencyLevel.TWO)
             .setSerialConsistencyLevel(DefaultConsistencyLevel.LOCAL_SERIAL)
             .build();
-    SESSION_RULE.session().execute(st);
+    SESSION_EXTENSION.session().execute(st);
 
-    List<QueryLog> logs = SIMULACRON_RULE.cluster().getLogs().getQueryLogs();
+    List<QueryLog> logs = SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs();
     assertThat(logs).hasSize(1);
 
     QueryLog log = logs.get(0);
@@ -85,7 +84,7 @@ public class SimpleStatementSimulacronIT {
 
   @Test
   public void should_use_timeout() {
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when("mock query").then(noRows()).delay(1500, TimeUnit.MILLISECONDS));
     SimpleStatement st =
@@ -94,7 +93,7 @@ public class SimpleStatementSimulacronIT {
             .setConsistencyLevel(DefaultConsistencyLevel.ONE)
             .build();
 
-    Throwable t = catchThrowable(() -> SESSION_RULE.session().execute(st));
+    Throwable t = catchThrowable(() -> SESSION_EXTENSION.session().execute(st));
 
     assertThat(t)
         .isInstanceOf(DriverTimeoutException.class)

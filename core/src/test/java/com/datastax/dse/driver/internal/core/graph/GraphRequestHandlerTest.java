@@ -37,7 +37,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.api.core.config.DseDriverOption;
 import com.datastax.dse.driver.api.core.data.geometry.Point;
 import com.datastax.dse.driver.api.core.graph.BatchGraphStatement;
@@ -66,9 +65,6 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Query;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -81,14 +77,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class GraphRequestHandlerTest {
 
   private static final Pattern LOG_PREFIX_PER_REQUEST = Pattern.compile("test-graph\\|\\d+");
@@ -97,14 +93,14 @@ public class GraphRequestHandlerTest {
 
   @Mock protected NodeMetricUpdater nodeMetricUpdater1;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
     when(node.getMetricUpdater()).thenReturn(nodeMetricUpdater1);
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_create_query_message_from_script_statement(GraphProtocol graphProtocol)
       throws IOException {
     // initialization
@@ -133,8 +129,8 @@ public class GraphRequestHandlerTest {
     assertThat(q.options.namedValues).isEmpty();
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_create_query_message_from_fluent_statement(GraphProtocol graphProtocol)
       throws IOException {
     // initialization
@@ -167,8 +163,8 @@ public class GraphRequestHandlerTest {
         module);
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_create_query_message_from_batch_statement(GraphProtocol graphProtocol)
       throws IOException {
     // initialization
@@ -232,8 +228,8 @@ public class GraphRequestHandlerTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_set_correct_query_options_from_graph_statement(GraphProtocol subProtocol)
       throws IOException {
     // initialization
@@ -276,8 +272,8 @@ public class GraphRequestHandlerTest {
     assertThat(options.defaultTimestamp).isEqualTo(2L);
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_create_payload_from_config_options(GraphProtocol subProtocol) {
     // initialization
     GraphRequestHandlerTestHarness harness = GraphRequestHandlerTestHarness.builder().build();
@@ -319,8 +315,8 @@ public class GraphRequestHandlerTest {
         .isEqualTo(TEXT.encode("LOCAL_THREE", harness.getContext().getProtocolVersion()));
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_create_payload_from_statement_options(GraphProtocol subProtocol) {
     // initialization
     GraphRequestHandlerTestHarness harness = GraphRequestHandlerTestHarness.builder().build();
@@ -374,8 +370,8 @@ public class GraphRequestHandlerTest {
         .isEqualTo(TEXT.encode("THREE", harness.getContext().getProtocolVersion()));
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "supportedGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#supportedGraphProtocols")
   public void should_not_set_graph_name_on_system_queries(GraphProtocol subProtocol) {
     // initialization
     GraphRequestHandlerTestHarness harness = GraphRequestHandlerTestHarness.builder().build();
@@ -397,8 +393,8 @@ public class GraphRequestHandlerTest {
     assertThat(requestPayload.get(GraphConversions.GRAPH_SOURCE_OPTION_KEY)).isNull();
   }
 
-  @Test
-  @UseDataProvider("supportedGraphProtocolsWithDseVersions")
+  @ParameterizedTest
+  @MethodSource("supportedGraphProtocolsWithDseVersions")
   public void should_return_results_for_statements(GraphProtocol graphProtocol, Version dseVersion)
       throws IOException {
 
@@ -450,7 +446,6 @@ public class GraphRequestHandlerTest {
     }
   }
 
-  @DataProvider
   public static Object[][] supportedGraphProtocolsWithDseVersions() {
     return new Object[][] {
       {GRAPHSON_1_0, Version.parse("6.7.0")},
@@ -462,8 +457,8 @@ public class GraphRequestHandlerTest {
     };
   }
 
-  @Test
-  @UseDataProvider("dseVersionsWithDefaultGraphProtocol")
+  @ParameterizedTest
+  @MethodSource("dseVersionsWithDefaultGraphProtocol")
   public void should_invoke_request_tracker_and_update_metrics(
       GraphProtocol graphProtocol, Version dseVersion) throws IOException {
     when(nodeMetricUpdater1.isEnabled(
@@ -577,7 +572,6 @@ public class GraphRequestHandlerTest {
     assertThat(q.options.consistency).isEqualTo(DefaultConsistencyLevel.THREE.getProtocolCode());
   }
 
-  @DataProvider
   public static Object[][] dseVersionsWithDefaultGraphProtocol() {
     // Default GraphSON sub protocol version differs based on DSE version, so test with a version
     // less than DSE 6.8 as well as DSE 6.8.

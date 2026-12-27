@@ -38,9 +38,8 @@ import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.StatementAttributes;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Execute;
 import com.datastax.oss.simulacron.common.cluster.ClusterQueryLogReport;
@@ -55,24 +54,25 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class StatementAttributesIT {
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION).build();
 
   private static String PAGING_STATE = "paging_state";
   private static int PAGE_SIZE = 13;
@@ -96,7 +96,7 @@ public class StatementAttributesIT {
 
   private static SimpleDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setupClass() {
     primeDeleteQuery();
     primeInsertQuery();
@@ -105,90 +105,90 @@ public class StatementAttributesIT {
     primeUpdateQuery();
 
     InventoryMapper inventoryMapper =
-        new StatementAttributesIT_InventoryMapperBuilder(SESSION_RULE.session()).build();
+        new StatementAttributesIT_InventoryMapperBuilder(SESSION_EXTENSION.session()).build();
     dao = inventoryMapper.simpleDao();
   }
 
-  @Before
+  @BeforeEach
   public void setup() {
-    SIMULACRON_RULE.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
   }
 
   @Test
   public void should_honor_runtime_attributes_on_insert() {
     dao.save(simple, statementFunction);
 
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), true);
   }
 
   @Test
   public void should_honor_annotation_attributes_on_insert() {
     dao.save2(simple);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
   @Test
   public void should_use_runtime_attributes_over_annotation_attributes() {
     dao.save3(simple, statementFunction);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
   @Test
   public void should_honor_runtime_attributes_on_delete() {
     dao.delete(simple, statementFunction);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), true);
   }
 
   @Test
   public void should_honor_annotation_attributes_on_delete() {
     dao.delete2(simple);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
   @Test
   public void should_honor_runtime_attributes_on_select() {
     dao.findByPk(simple.getPk(), statementFunction);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), true);
   }
 
   @Test
   public void should_honor_annotation_attributes_on_select() {
     dao.findByPk2(simple.getPk());
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
   @Test
   public void should_honor_runtime_attributes_on_query() {
     dao.count(simple.getPk(), statementFunction);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), true);
   }
 
   @Test
   public void should_honor_annotation_attributes_on_query() {
     dao.count2(simple.getPk());
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
   @Test
   public void should_honor_runtime_attributes_on_update() {
     dao.update(simple, statementFunction);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), true);
   }
 
   @Test
   public void should_honor_annotation_attributes_on_update() {
     dao.update2(simple);
-    ClusterQueryLogReport report = SIMULACRON_RULE.cluster().getLogs();
+    ClusterQueryLogReport report = SIMULACRON_EXTENSION.cluster().getLogs();
     validateQueryOptions(report.getQueryLogs().get(0), false);
   }
 
@@ -203,7 +203,7 @@ public class StatementAttributesIT {
         new LinkedHashMap<>(ImmutableMap.of("pk", simple.getPk(), "data", simple.getData()));
     LinkedHashMap<String, String> paramTypes =
         new LinkedHashMap<>(ImmutableMap.of("pk", "uuid", "data", "ascii"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -220,7 +220,7 @@ public class StatementAttributesIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", simple.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -238,7 +238,7 @@ public class StatementAttributesIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", simple.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -256,7 +256,7 @@ public class StatementAttributesIT {
     LinkedHashMap<String, Object> params =
         new LinkedHashMap<>(ImmutableMap.of("pk", simple.getPk()));
     LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("pk", "uuid"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(
@@ -275,7 +275,7 @@ public class StatementAttributesIT {
         new LinkedHashMap<>(ImmutableMap.of("pk", simple.getPk(), "data", simple.getData()));
     LinkedHashMap<String, String> paramTypes =
         new LinkedHashMap<>(ImmutableMap.of("pk", "uuid", "data", "ascii"));
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(query(

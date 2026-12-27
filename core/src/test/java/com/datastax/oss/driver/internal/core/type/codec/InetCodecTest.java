@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
@@ -26,7 +27,7 @@ import com.datastax.oss.driver.shaded.guava.common.base.Strings;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class InetCodecTest extends CodecTestBase<InetAddress> {
 
@@ -62,19 +63,21 @@ public class InetCodecTest extends CodecTestBase<InetAddress> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_incorrect_byte_count() {
-    decode("0x" + Strings.repeat("00", 7));
+    assertThatThrownBy(() -> decode("0x" + Strings.repeat("00", 7)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x" + Strings.repeat("00", 17));
+    assertThatThrownBy(() -> decode("0x" + Strings.repeat("00", 17)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -94,9 +97,9 @@ public class InetCodecTest extends CodecTestBase<InetAddress> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not an address");
+    assertThatThrownBy(() -> parse("not an address")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

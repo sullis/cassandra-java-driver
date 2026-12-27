@@ -56,9 +56,6 @@ import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
 import com.datastax.oss.protocol.internal.response.Error;
 import com.google.common.collect.Streams;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
@@ -73,17 +70,17 @@ import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.slf4j.LoggerFactory;
 
-@RunWith(DataProviderRunner.class)
 public class DefaultTopologyMonitorTest {
 
   private static final InetSocketAddress ADDRESS2 = new InetSocketAddress("127.0.0.2", 9042);
@@ -108,7 +105,7 @@ public class DefaultTopologyMonitorTest {
   private Logger logger;
   private Level initialLogLevel;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
     when(context.getMetricsFactory()).thenReturn(metricsFactory);
@@ -136,7 +133,7 @@ public class DefaultTopologyMonitorTest {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
     logger.setLevel(initialLogLevel);
@@ -367,8 +364,8 @@ public class DefaultTopologyMonitorTest {
             });
   }
 
-  @Test
-  @UseDataProvider("columnsToCheckV1")
+  @ParameterizedTest
+  @MethodSource("columnsToCheckV1")
   public void should_skip_invalid_peers_row(String columnToCheck) {
     // Given
     topologyMonitor.isSchemaV2 = false;
@@ -393,8 +390,8 @@ public class DefaultTopologyMonitorTest {
             + "This is likely a gossip or snitch issue, this node will be ignored.");
   }
 
-  @Test
-  @UseDataProvider("columnsToCheckV2")
+  @ParameterizedTest
+  @MethodSource("columnsToCheckV2")
   public void should_skip_invalid_peers_row_v2(String columnToCheck) {
     // Given
     topologyMonitor.isSchemaV2 = true;
@@ -591,12 +588,10 @@ public class DefaultTopologyMonitorTest {
             });
   }
 
-  @DataProvider
   public static Object[][] columnsToCheckV1() {
     return new Object[][] {{"rpc_address"}, {"host_id"}, {"data_center"}, {"rack"}, {"tokens"}};
   }
 
-  @DataProvider
   public static Object[][] columnsToCheckV2() {
     return new Object[][] {
       {"native_address"}, {"native_port"}, {"host_id"}, {"data_center"}, {"rack"}, {"tokens"}

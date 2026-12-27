@@ -36,17 +36,15 @@ import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.entity.naming.NameConverter;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import edu.umd.cs.findbugs.annotations.NonNull;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Runs simple queries for entities with various naming strategies:
@@ -60,21 +58,23 @@ import org.junit.rules.TestRule;
  *
  * <p>See each entity's corresponding table schema in {@link #setup()}.
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class NamingStrategyIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static TestMapper mapper;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     for (String query :
         ImmutableList.of(
@@ -83,7 +83,9 @@ public class NamingStrategyIT {
             "CREATE TABLE test_NameConverterEntity(test_entityId int primary key)",
             "CREATE TABLE custom_entity(custom_id int primary key)")) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     mapper = new NamingStrategyIT_TestMapperBuilder(session).build();
@@ -91,7 +93,7 @@ public class NamingStrategyIT {
 
   @Test
   public void should_map_entity_with_default_naming_strategy() {
-    DefaultStrategyEntityDao dao = mapper.defaultStrategyEntityDao(SESSION_RULE.keyspace());
+    DefaultStrategyEntityDao dao = mapper.defaultStrategyEntityDao(SESSION_EXTENSION.keyspace());
     DefaultStrategyEntity entity = new DefaultStrategyEntity(1);
 
     dao.save(entity);
@@ -101,7 +103,7 @@ public class NamingStrategyIT {
 
   @Test
   public void should_map_entity_with_non_default_convention() {
-    UpperSnakeCaseEntityDao dao = mapper.upperSnakeCaseEntityDao(SESSION_RULE.keyspace());
+    UpperSnakeCaseEntityDao dao = mapper.upperSnakeCaseEntityDao(SESSION_EXTENSION.keyspace());
     UpperSnakeCaseEntity entity = new UpperSnakeCaseEntity(1);
 
     dao.save(entity);
@@ -111,7 +113,7 @@ public class NamingStrategyIT {
 
   @Test
   public void should_map_entity_with_name_converter() {
-    NameConverterEntityDao dao = mapper.nameConverterEntityDao(SESSION_RULE.keyspace());
+    NameConverterEntityDao dao = mapper.nameConverterEntityDao(SESSION_EXTENSION.keyspace());
     NameConverterEntity entity = new NameConverterEntity(1);
 
     dao.save(entity);
@@ -121,7 +123,7 @@ public class NamingStrategyIT {
 
   @Test
   public void should_map_entity_with_custom_names() {
-    CustomNamesEntityDao dao = mapper.customNamesEntityDao(SESSION_RULE.keyspace());
+    CustomNamesEntityDao dao = mapper.customNamesEntityDao(SESSION_EXTENSION.keyspace());
     CustomNamesEntity entity = new CustomNamesEntity(1);
 
     dao.save(entity);

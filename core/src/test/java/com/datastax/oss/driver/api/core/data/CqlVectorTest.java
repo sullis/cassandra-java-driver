@@ -23,9 +23,6 @@ import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.internal.SerializationHelper;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.io.ByteArrayInputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectStreamException;
@@ -40,13 +37,12 @@ import java.util.stream.Collectors;
 import org.apache.commons.codec.DecoderException;
 import org.apache.commons.codec.binary.Hex;
 import org.assertj.core.util.Lists;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class CqlVectorTest {
 
-  @DataProvider
   public static Object[][] dataProvider() {
     return new Object[][] {
       {new Float[] {1.0f, 2.5f}},
@@ -63,58 +59,43 @@ public class CqlVectorTest {
     assertThat(vec.get(1)).isEqualTo(expectedVals[1]);
   }
 
-  @UseDataProvider("dataProvider")
-  @Test
+  @MethodSource("dataProvider")
+  @ParameterizedTest
   public void should_build_vector_from_elements(Object[] vals) {
     validate_built_vector(CqlVector.newInstance(vals), vals);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public void should_build_vector_from_list(Object[] vals) {
     validate_built_vector(CqlVector.newInstance(Lists.newArrayList(vals)), vals);
   }
 
   @Test
   public void should_throw_from_null_string() {
-    assertThatThrownBy(
-            () -> {
-              CqlVector.from(null, TypeCodecs.FLOAT);
-            })
+    assertThatThrownBy(() -> CqlVector.from(null, TypeCodecs.FLOAT))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   public void should_throw_from_empty_string() {
 
-    assertThatThrownBy(
-            () -> {
-              CqlVector.from("", TypeCodecs.FLOAT);
-            })
+    assertThatThrownBy(() -> CqlVector.from("", TypeCodecs.FLOAT))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   public void should_throw_when_building_with_nulls() {
 
-    assertThatThrownBy(
-            () -> {
-              CqlVector.newInstance(1.1f, null, 2.2f);
-            })
+    assertThatThrownBy(() -> CqlVector.newInstance(1.1f, null, 2.2f))
         .isInstanceOf(IllegalArgumentException.class);
 
     Float[] theArray = new Float[] {1.1f, null, 2.2f};
-    assertThatThrownBy(
-            () -> {
-              CqlVector.newInstance(theArray);
-            })
+    assertThatThrownBy(() -> CqlVector.newInstance(theArray))
         .isInstanceOf(IllegalArgumentException.class);
 
     List<Float> theList = Lists.newArrayList(1.1f, null, 2.2f);
-    assertThatThrownBy(
-            () -> {
-              CqlVector.newInstance(theList);
-            })
+    assertThatThrownBy(() -> CqlVector.newInstance(theList))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -125,8 +106,8 @@ public class CqlVectorTest {
     assertThat(vector.size()).isEqualTo(0);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_behave_mostly_like_a_list(T[] vals) {
     T[] theArray = Arrays.copyOf(vals, vals.length);
     CqlVector<T> vector = CqlVector.newInstance(theArray);
@@ -140,8 +121,8 @@ public class CqlVectorTest {
     assertThat(iterator.next()).isEqualTo(theArray[1]);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_play_nicely_with_streams(T[] vals) {
     CqlVector<T> vector = CqlVector.newInstance(vals);
     List<String> results =
@@ -153,8 +134,8 @@ public class CqlVectorTest {
     }
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_reflect_changes_to_mutable_list(T[] vals) {
     List<T> theList = Lists.newArrayList(vals);
     CqlVector<T> vector = CqlVector.newInstance(theList);
@@ -167,8 +148,8 @@ public class CqlVectorTest {
     assertThat(vector.get(1)).isEqualTo(newVal);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_reflect_changes_to_array(T[] vals) {
     T[] theArray = Arrays.copyOf(vals, vals.length);
     CqlVector<T> vector = CqlVector.newInstance(theArray);
@@ -181,8 +162,8 @@ public class CqlVectorTest {
     assertThat(vector.get(1)).isEqualTo(newVal);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_correctly_compare_vectors(T[] vals) {
     CqlVector<T> vector1 = CqlVector.newInstance(vals);
     CqlVector<T> vector2 = CqlVector.newInstance(vals);
@@ -206,8 +187,8 @@ public class CqlVectorTest {
     assertThat(vector1).isNotEqualTo(vector5);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_serialize_and_deserialize(T[] vals) throws Exception {
     CqlVector<T> initial = CqlVector.newInstance(vals);
     CqlVector<T> deserialized = SerializationHelper.serializeAndDeserialize(initial);
@@ -221,8 +202,8 @@ public class CqlVectorTest {
     assertThat(deserialized).isEqualTo(initial);
   }
 
-  @Test
-  @UseDataProvider("dataProvider")
+  @ParameterizedTest
+  @MethodSource("dataProvider")
   public <T> void should_serialize_and_deserialize_unserializable_list(T[] vals) throws Exception {
     CqlVector<T> initial =
         CqlVector.newInstance(

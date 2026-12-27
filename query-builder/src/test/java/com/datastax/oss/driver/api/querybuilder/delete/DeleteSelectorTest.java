@@ -23,7 +23,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.deleteFrom;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 
 import com.datastax.oss.driver.api.core.data.CqlVector;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DeleteSelectorTest {
 

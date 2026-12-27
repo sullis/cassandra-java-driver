@@ -18,25 +18,23 @@
 package com.datastax.dse.driver.internal.core.type.codec.time;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.dse.driver.api.core.data.time.DateRange;
 import com.datastax.dse.driver.api.core.type.codec.DseTypeCodecs;
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
 import com.datastax.oss.driver.shaded.guava.common.base.MoreObjects;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
 import java.text.ParseException;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DateRangeCodecTest {
 
-  @Test
-  @UseDataProvider("dateRanges")
+  @ParameterizedTest
+  @MethodSource("dateRanges")
   public void should_encode_and_decode(DateRange dateRange) {
     TypeCodec<DateRange> codec = DseTypeCodecs.DATE_RANGE;
     DateRange decoded =
@@ -44,25 +42,29 @@ public class DateRangeCodecTest {
     assertThat(decoded).isEqualTo(dateRange);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_encode_unknown_date_range_type() {
-    DseTypeCodecs.DATE_RANGE.decode(ByteBuffer.wrap(new byte[] {127}), ProtocolVersion.DEFAULT);
+    assertThatThrownBy(
+            () ->
+                DseTypeCodecs.DATE_RANGE.decode(
+                    ByteBuffer.wrap(new byte[] {127}), ProtocolVersion.DEFAULT))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  @UseDataProvider("dateRangeStrings")
+  @ParameterizedTest
+  @MethodSource("dateRangeStrings")
   public void should_format_and_parse(String dateRangeString) {
     TypeCodec<DateRange> codec = DseTypeCodecs.DATE_RANGE;
     String formatted = codec.format(codec.parse(dateRangeString));
     assertThat(formatted).isEqualTo(MoreObjects.firstNonNull(dateRangeString, "NULL"));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_string() {
-    DseTypeCodecs.DATE_RANGE.parse("foo");
+    assertThatThrownBy(() -> DseTypeCodecs.DATE_RANGE.parse("foo"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @DataProvider
   public static Object[][] dateRanges() throws ParseException {
     return new Object[][] {
       {null},
@@ -86,7 +88,6 @@ public class DateRangeCodecTest {
     };
   }
 
-  @DataProvider
   public static Object[][] dateRangeStrings() {
     return new Object[][] {
       {null},

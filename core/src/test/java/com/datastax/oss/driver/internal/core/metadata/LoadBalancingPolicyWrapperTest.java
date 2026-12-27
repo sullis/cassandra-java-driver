@@ -21,6 +21,7 @@ import static com.datastax.oss.driver.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -48,16 +49,16 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class LoadBalancingPolicyWrapperTest {
 
   private DefaultNode node1;
@@ -79,7 +80,7 @@ public class LoadBalancingPolicyWrapperTest {
 
   private LoadBalancingPolicyWrapper wrapper;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getMetricsFactory()).thenReturn(metricsFactory);
 
@@ -93,13 +94,13 @@ public class LoadBalancingPolicyWrapperTest {
             Objects.requireNonNull(node1.getHostId()), node1,
             Objects.requireNonNull(node2.getHostId()), node2,
             Objects.requireNonNull(node3.getHostId()), node3);
-    when(metadataManager.getMetadata()).thenReturn(metadata);
-    when(metadata.getNodes()).thenReturn(allNodes);
-    when(metadataManager.getContactPoints()).thenReturn(contactPoints);
-    when(context.getMetadataManager()).thenReturn(metadataManager);
+    lenient().when(metadataManager.getMetadata()).thenReturn(metadata);
+    lenient().when(metadata.getNodes()).thenReturn(allNodes);
+    lenient().when(metadataManager.getContactPoints()).thenReturn(contactPoints);
+    lenient().when(context.getMetadataManager()).thenReturn(metadataManager);
 
     defaultPolicyQueryPlan = Lists.newLinkedList(ImmutableList.of(node3, node2, node1));
-    when(policy1.newQueryPlan(null, null)).thenReturn(defaultPolicyQueryPlan);
+    lenient().when(policy1.newQueryPlan(null, null)).thenReturn(defaultPolicyQueryPlan);
 
     eventBus = spy(new EventBus("test"));
     when(context.getEventBus()).thenReturn(eventBus);

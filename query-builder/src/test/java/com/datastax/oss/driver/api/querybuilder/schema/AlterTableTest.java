@@ -21,7 +21,7 @@ import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.alterTable;
 
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class AlterTableTest {
 

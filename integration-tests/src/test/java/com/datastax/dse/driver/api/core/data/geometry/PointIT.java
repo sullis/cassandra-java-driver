@@ -18,24 +18,26 @@
 package com.datastax.dse.driver.api.core.data.geometry;
 
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import org.assertj.core.util.Lists;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(type = BackendType.DSE, minInclusive = "5.0")
 public class PointIT extends GeometryIT<Point> {
 
-  private static CcmRule ccm = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccm = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccm).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccm).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccm).build();
 
   private static final String POINT_TYPE = "PointType";
 
@@ -48,11 +50,11 @@ public class PointIT extends GeometryIT<Point> {
             Point.fromCoordinates(Double.MIN_VALUE, 0),
             Point.fromCoordinates(Double.MAX_VALUE, Double.MIN_VALUE)),
         Point.class,
-        sessionRule);
+        sessionExtension);
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void initialize() {
-    onTestContextInitialized(POINT_TYPE, sessionRule);
+    onTestContextInitialized(POINT_TYPE, sessionExtension);
   }
 }

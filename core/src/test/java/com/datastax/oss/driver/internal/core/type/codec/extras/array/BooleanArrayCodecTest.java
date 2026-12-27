@@ -18,16 +18,17 @@
 package com.datastax.oss.driver.internal.core.type.codec.extras.array;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.ExtraTypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.internal.core.type.codec.CodecTestBase;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class BooleanArrayCodecTest extends CodecTestBase<boolean[]> {
 
-  @Before
+  @BeforeEach
   public void setup() {
     codec = ExtraTypeCodecs.BOOLEAN_LIST_TO_ARRAY;
   }
@@ -79,13 +80,16 @@ public class BooleanArrayCodecTest extends CodecTestBase<boolean[]> {
         .containsExactly(true, false);
   }
 
-  @Test(expected = NullPointerException.class)
+  @Test
   public void should_not_decode_array_with_null_elements() {
-    decode(
-        "0x"
-            + "00000001" // number of elements
-            + "FFFFFFFF" // size of element 1 (-1 for null)
-        );
+    assertThatThrownBy(
+            () ->
+                decode(
+                    "0x"
+                        + "00000001" // number of elements
+                        + "FFFFFFFF" // size of element 1 (-1 for null)
+                    ))
+        .isInstanceOf(NullPointerException.class);
   }
 
   @Test
@@ -119,9 +123,9 @@ public class BooleanArrayCodecTest extends CodecTestBase<boolean[]> {
     assertThat(parse("[true,false]")).containsExactly(true, false);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_malformed_array() {
-    parse("not an array");
+    assertThatThrownBy(() -> parse("not an array")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

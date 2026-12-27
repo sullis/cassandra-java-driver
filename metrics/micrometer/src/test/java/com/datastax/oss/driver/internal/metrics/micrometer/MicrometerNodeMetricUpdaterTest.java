@@ -41,9 +41,6 @@ import com.datastax.oss.driver.internal.core.metrics.MetricId;
 import com.datastax.oss.driver.internal.core.metrics.MetricIdGenerator;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.distribution.HistogramSnapshot;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -52,10 +49,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class MicrometerNodeMetricUpdaterTest {
 
   private static final MetricId METRIC_ID = new DefaultMetricId("irrelevant", ImmutableMap.of());
@@ -103,8 +100,8 @@ public class MicrometerNodeMetricUpdaterTest {
                 AbstractMetricUpdater.MIN_EXPIRE_AFTER));
   }
 
-  @Test
-  @UseDataProvider(value = "acceptableEvictionTimes")
+  @ParameterizedTest
+  @MethodSource("acceptableEvictionTimes")
   public void should_not_log_warning_when_provided_eviction_time_setting_is_acceptable(
       Duration expireAfter) {
     // given
@@ -139,7 +136,6 @@ public class MicrometerNodeMetricUpdaterTest {
     verify(logger.appender, timeout(500).times(0)).doAppend(logger.loggingEventCaptor.capture());
   }
 
-  @DataProvider
   public static Object[][] acceptableEvictionTimes() {
     return new Object[][] {
       {AbstractMetricUpdater.MIN_EXPIRE_AFTER},
@@ -147,8 +143,8 @@ public class MicrometerNodeMetricUpdaterTest {
     };
   }
 
-  @Test
-  @UseDataProvider(value = "timerMetrics")
+  @ParameterizedTest
+  @MethodSource("timerMetrics")
   public void should_create_timer(
       NodeMetric metric,
       DriverOption lowest,
@@ -203,8 +199,8 @@ public class MicrometerNodeMetricUpdaterTest {
             valuePercentile -> assertThat(valuePercentile.percentile()).isEqualTo(0.99));
   }
 
-  @Test
-  @UseDataProvider(value = "timerMetrics")
+  @ParameterizedTest
+  @MethodSource("timerMetrics")
   public void should_not_create_sla_percentiles(
       NodeMetric metric,
       DriverOption lowest,
@@ -254,7 +250,6 @@ public class MicrometerNodeMetricUpdaterTest {
     assertThat(snapshot.percentileValues()).hasSize(0);
   }
 
-  @DataProvider
   public static Object[][] timerMetrics() {
     return new Object[][] {
       {

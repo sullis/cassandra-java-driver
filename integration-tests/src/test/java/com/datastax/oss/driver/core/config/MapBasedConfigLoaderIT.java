@@ -40,28 +40,27 @@ import com.datastax.oss.driver.api.core.servererrors.CoordinatorException;
 import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
 import com.datastax.oss.driver.api.core.servererrors.WriteType;
 import com.datastax.oss.driver.api.core.session.Request;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.config.ConfigChangeEvent;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class MapBasedConfigLoaderIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  @Before
+  @BeforeEach
   public void setup() {
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   /**
@@ -75,7 +74,7 @@ public class MapBasedConfigLoaderIT {
 
     try (CqlSession session =
         CqlSession.builder()
-            .addContactEndPoints(SIMULACRON_RULE.getContactPoints())
+            .addContactEndPoints(SIMULACRON_EXTENSION.getContactPoints())
             .withLocalDatacenter("dc1")
             .withConfigLoader(DriverConfigLoader.fromMap(optionsMap))
             .build()) {
@@ -98,7 +97,7 @@ public class MapBasedConfigLoaderIT {
     // Given
     // a query that throws UNAVAILABLE
     String mockQuery = "mock query";
-    SIMULACRON_RULE.cluster().prime(when(mockQuery).then(unavailable(QUORUM, 3, 2)));
+    SIMULACRON_EXTENSION.cluster().prime(when(mockQuery).then(unavailable(QUORUM, 3, 2)));
 
     // a default profile that uses the default retry policy, and an alternate profile that uses a
     // policy that ignores all errors
@@ -109,7 +108,7 @@ public class MapBasedConfigLoaderIT {
 
     try (CqlSession session =
         CqlSession.builder()
-            .addContactEndPoints(SIMULACRON_RULE.getContactPoints())
+            .addContactEndPoints(SIMULACRON_EXTENSION.getContactPoints())
             .withLocalDatacenter("dc1")
             .withConfigLoader(DriverConfigLoader.fromMap(optionsMap))
             .build()) {

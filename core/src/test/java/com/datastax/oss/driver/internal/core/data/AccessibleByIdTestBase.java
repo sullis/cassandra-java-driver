@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
@@ -37,7 +38,7 @@ import com.datastax.oss.driver.internal.core.type.codec.CqlIntToStringCodec;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.nio.ByteBuffer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public abstract class AccessibleByIdTestBase<
         T extends GettableById & SettableById<T> & GettableByName & SettableByName<T>>
@@ -83,7 +84,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.setBytesUnsafe(FIELD0_ID, Bytes.fromHexString("0x00000001"));
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(FIELD0_ID)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -97,7 +98,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.setToNull(FIELD0_ID);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(FIELD0_ID)).isNull();
   }
 
@@ -144,7 +145,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.set(FIELD0_ID, "1", intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).encode("1", ProtocolVersion.DEFAULT);
     assertThat(t.getBytesUnsafe(FIELD0_ID)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
@@ -189,7 +190,7 @@ public abstract class AccessibleByIdTestBase<
     ByteBuffer bytes = t.getBytesUnsafe(FIELD0_ID);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(bytes).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -203,7 +204,7 @@ public abstract class AccessibleByIdTestBase<
     boolean isNull = t.isNull(FIELD0_ID);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(isNull).isTrue();
   }
 
@@ -253,7 +254,7 @@ public abstract class AccessibleByIdTestBase<
     String s = t.get(FIELD0_ID, intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).decode(any(ByteBuffer.class), eq(ProtocolVersion.DEFAULT));
     assertThat(s).isEqualTo("1");
   }
@@ -295,7 +296,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.setBytesUnsafe(FIELD0_NAME, Bytes.fromHexString("0x00000001"));
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(FIELD0_NAME)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -309,7 +310,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.setToNull(FIELD0_NAME);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(FIELD0_NAME)).isNull();
   }
 
@@ -356,7 +357,7 @@ public abstract class AccessibleByIdTestBase<
     t = t.set(FIELD0_NAME, "1", intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).encode("1", ProtocolVersion.DEFAULT);
     assertThat(t.getBytesUnsafe(FIELD0_NAME)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
@@ -401,7 +402,7 @@ public abstract class AccessibleByIdTestBase<
     ByteBuffer bytes = t.getBytesUnsafe(FIELD0_NAME);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(bytes).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -415,7 +416,7 @@ public abstract class AccessibleByIdTestBase<
     boolean isNull = t.isNull(FIELD0_NAME);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(isNull).isTrue();
   }
 
@@ -465,20 +466,26 @@ public abstract class AccessibleByIdTestBase<
     String s = t.get(FIELD0_NAME, intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).decode(any(ByteBuffer.class), eq(ProtocolVersion.DEFAULT));
     assertThat(s).isEqualTo("1");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   @SuppressWarnings("CheckReturnValue")
   public void should_fail_when_id_does_not_exists() {
-    final CqlIdentifier invalidField = CqlIdentifier.fromInternal("invalidField");
-    // Given
-    T t = newInstance(ImmutableList.of(DataTypes.INT), attachmentPoint);
+    assertThatThrownBy(
+            () -> {
+              final CqlIdentifier invalidField = CqlIdentifier.fromInternal("invalidField");
+              // Given
+              T t = newInstance(ImmutableList.of(DataTypes.INT), attachmentPoint);
 
-    // When
-    t.setInt(invalidField, 1);
+              // When
+              t.setInt(invalidField, 1);
+
+              // Then the method will throw IllegalArgumentException up to the client.
+            })
+        .isInstanceOf(IllegalArgumentException.class);
 
     // Then the method will throw IllegalArgumentException up to the client.
   }

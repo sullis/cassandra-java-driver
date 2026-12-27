@@ -21,9 +21,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class VersionRequirementTest {
   // backend aliases
@@ -183,4 +184,68 @@ public class VersionRequirementTest {
     assertThat(VersionRequirement.meetsAny(req, CASSANDRA, V_1_0_0)).isFalse();
     assertThat(VersionRequirement.meetsAny(req, CASSANDRA, V_1_0_1)).isFalse();
   }
+
+  @Test
+  public void should_read_no_requirements_from_unannotated_element() throws Exception {
+    assertThat(VersionRequirement.fromAnnotations(Fixtures.class.getMethod("unannotated")))
+        .isEmpty();
+  }
+
+  @Test
+  public void should_read_single_backend_requirement_from_element() throws Exception {
+    Collection<VersionRequirement> requirements =
+        VersionRequirement.fromAnnotations(Fixtures.class.getMethod("singleRequirement"));
+    assertThat(requirements).hasSize(1);
+    VersionRequirement requirement = requirements.iterator().next();
+    assertThat(requirement.getBackendType()).isEqualTo(CASSANDRA);
+    assertThat(requirement.getMinInclusive()).contains(V_2_0_0);
+    assertThat(requirement.getMaxExclusive()).isEmpty();
+  }
+
+  @Test
+  public void should_read_repeated_backend_requirements_from_element() throws Exception {
+    Collection<VersionRequirement> requirements =
+        VersionRequirement.fromAnnotations(Fixtures.class.getMethod("repeatedRequirements"));
+    assertThat(requirements)
+        .extracting(VersionRequirement::getBackendType)
+        .containsExactlyInAnyOrder(CASSANDRA, DSE);
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  public void should_read_legacy_requirements_from_element() throws Exception {
+    Collection<VersionRequirement> requirements =
+        VersionRequirement.fromAnnotations(Fixtures.class.getMethod("legacyRequirements"));
+    assertThat(requirements)
+        .extracting(VersionRequirement::getBackendType)
+        .containsExactlyInAnyOrder(CASSANDRA, DSE);
+  }
+
+  @Test
+  public void should_read_requirements_from_class() {
+    Collection<VersionRequirement> requirements =
+        VersionRequirement.fromAnnotations(AnnotatedFixture.class);
+    assertThat(requirements).hasSize(1);
+    assertThat(requirements.iterator().next().getMaxExclusive()).contains(V_3_0_0);
+  }
+
+  @SuppressWarnings("unused")
+  public static class Fixtures {
+    public void unannotated() {}
+
+    @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.0.0")
+    public void singleRequirement() {}
+
+    @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.0.0")
+    @BackendRequirement(type = BackendType.DSE, minInclusive = "6.0.0")
+    public void repeatedRequirements() {}
+
+    @SuppressWarnings("deprecation")
+    @com.datastax.oss.driver.api.testinfra.CassandraRequirement(min = "2.0.0")
+    @com.datastax.oss.driver.api.testinfra.DseRequirement(min = "6.0.0")
+    public void legacyRequirements() {}
+  }
+
+  @BackendRequirement(type = BackendType.CASSANDRA, maxExclusive = "3.0.0")
+  public static class AnnotatedFixture {}
 }

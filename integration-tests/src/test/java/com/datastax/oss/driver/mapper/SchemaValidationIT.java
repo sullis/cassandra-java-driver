@@ -45,43 +45,44 @@ import com.datastax.oss.driver.api.mapper.annotations.SchemaHint;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.EntityHelper;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "3.4",
     description = "Creates a SASI index")
 public class SchemaValidationIT extends InventoryITBase {
 
-  private static CcmRule ccm = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccm = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccm).build();
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccm).build();
 
   private static InventoryMapper mapper;
   private static InventoryMapper mapperDisabledValidation;
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccm).around(sessionRule);
-
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     List<String> statements =
         Arrays.asList(
             "CREATE TABLE product_simple(id uuid PRIMARY KEY, description text, unmapped text)",
@@ -100,11 +101,15 @@ public class SchemaValidationIT extends InventoryITBase {
 
     for (String query : statements) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(sessionRule.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(sessionExtension.slowProfile())
+              .build());
     }
     for (String query : createStatements(ccm)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(sessionRule.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(sessionExtension.slowProfile())
+              .build());
     }
     mapper =
         new SchemaValidationIT_InventoryMapperBuilder(session)
@@ -116,51 +121,51 @@ public class SchemaValidationIT extends InventoryITBase {
             .build();
   }
 
-  @Before
+  @BeforeEach
   public void clearData() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE product_simple")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_with_incorrect_udt")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_with_incorrect_udt_schema_hint_udt")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_with_incorrect_udt_schema_hint_table")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_wrong_type")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_pk_and_clustering")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     session.execute(
         SimpleStatement.builder("TRUNCATE product_with_udt_wrong_type")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
   }
 
   @Test
   public void should_throw_when_use_not_properly_mapped_entity() {
-    assertThatThrownBy(() -> mapper.productSimpleDao(sessionRule.keyspace()))
+    assertThatThrownBy(() -> mapper.productSimpleDao(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             String.format(
                 "The CQL ks.table: %s.product_simple has missing columns: [description_with_incorrect_name, some_other_not_mapped_field] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductSimple",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
@@ -171,7 +176,7 @@ public class SchemaValidationIT extends InventoryITBase {
         .hasMessageContaining(
             String.format(
                 "The CQL ks.table: %s.product_simple has missing columns: [description_with_incorrect_name, some_other_not_mapped_field] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductSimple",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
@@ -180,7 +185,7 @@ public class SchemaValidationIT extends InventoryITBase {
         setupTestLogger(
             SchemaValidationIT_ProductCqlTableMissingHelper__MapperGenerated.class, Level.WARN);
     try {
-      assertThatThrownBy(() -> mapper.productCqlTableMissingDao(sessionRule.keyspace()))
+      assertThatThrownBy(() -> mapper.productCqlTableMissingDao(sessionExtension.keyspace()))
           .isInstanceOf(InvalidQueryException.class);
 
       verify(logger.appender, timeout(500).times(1)).doAppend(logger.loggingEventCaptor.capture());
@@ -189,7 +194,7 @@ public class SchemaValidationIT extends InventoryITBase {
           .contains(
               String.format(
                   "There is no ks.table or UDT: %s.product_cql_table_missing for the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductCqlTableMissing, or metadata is out of date.",
-                  sessionRule.keyspace()));
+                  sessionExtension.keyspace()));
 
     } finally {
       logger.close();
@@ -199,34 +204,36 @@ public class SchemaValidationIT extends InventoryITBase {
   @Test
   public void should_throw_general_driver_exception_when_schema_validation_check_is_disabled() {
     assertThatThrownBy(
-            () -> mapperDisabledValidation.productDaoValidationDisabled(sessionRule.keyspace()))
+            () ->
+                mapperDisabledValidation.productDaoValidationDisabled(sessionExtension.keyspace()))
         .isInstanceOf(InvalidQueryException.class)
         .hasMessageContaining("Undefined column name description_with_incorrect_name");
   }
 
   @Test
   public void should_not_throw_on_table_with_properly_mapped_udt_field() {
-    assertThatCode(() -> mapper.productDao(sessionRule.keyspace())).doesNotThrowAnyException();
+    assertThatCode(() -> mapper.productDao(sessionExtension.keyspace())).doesNotThrowAnyException();
   }
 
   @Test
   public void should_throw_when_use_not_properly_mapped_entity_with_udt() {
-    assertThatThrownBy(() -> mapper.productWithIncorrectUdtDao(sessionRule.keyspace()))
+    assertThatThrownBy(() -> mapper.productWithIncorrectUdtDao(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasStackTraceContaining(
             String.format(
                 "The CQL ks.udt: %s.dimensions_with_incorrect_name has missing columns: [length_not_present] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.DimensionsWithIncorrectName",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
   public void should_throw_when_use_not_properly_mapped_entity_with_udt_with_udt_schema_hint() {
-    assertThatThrownBy(() -> mapper.productWithIncorrectUdtSchemaHintUdt(sessionRule.keyspace()))
+    assertThatThrownBy(
+            () -> mapper.productWithIncorrectUdtSchemaHintUdt(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasStackTraceContaining(
             String.format(
                 "The CQL ks.udt: %s.dimensions_with_incorrect_name_schema_hint_udt has missing columns: [length_not_present] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.DimensionsWithIncorrectNameSchemaHintUdt",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
@@ -239,7 +246,7 @@ public class SchemaValidationIT extends InventoryITBase {
             Level.WARN);
     try {
       // when
-      mapper.productWithIncorrectUdtSchemaHintTable(sessionRule.keyspace());
+      mapper.productWithIncorrectUdtSchemaHintTable(sessionExtension.keyspace());
 
       verify(logger.appender, timeout(500).times(1)).doAppend(logger.loggingEventCaptor.capture());
       assertThat(logger.loggingEventCaptor.getValue().getMessage()).isNotNull();
@@ -247,7 +254,7 @@ public class SchemaValidationIT extends InventoryITBase {
           .contains(
               String.format(
                   "There is no ks.table or UDT: %s.dimensions_with_incorrect_name_schema_hint_table for the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.DimensionsWithIncorrectNameSchemaHintTable, or metadata is out of date.",
-                  sessionRule.keyspace()));
+                  sessionExtension.keyspace()));
     } finally {
       logger.close();
     }
@@ -255,49 +262,50 @@ public class SchemaValidationIT extends InventoryITBase {
 
   @Test
   public void should_throw_when_table_is_missing_PKs() {
-    assertThatThrownBy(() -> mapper.productSimpleMissingPKDao(sessionRule.keyspace()))
+    assertThatThrownBy(() -> mapper.productSimpleMissingPKDao(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             String.format(
                 "The CQL ks.table: %s.product_simple_missing_p_k has missing Primary Key columns: [id_not_present] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductSimpleMissingPK",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
   public void should_throw_when_table_is_missing_clustering_column() {
-    assertThatThrownBy(() -> mapper.productSimpleMissingClusteringColumn(sessionRule.keyspace()))
+    assertThatThrownBy(
+            () -> mapper.productSimpleMissingClusteringColumn(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             String.format(
                 "The CQL ks.table: %s.product_simple_missing_clustering_column has missing Clustering columns: [not_existing_clustering_column] that are defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductSimpleMissingClusteringColumn",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
   public void should_throw_when_type_defined_in_table_does_not_match_type_from_entity() {
-    assertThatThrownBy(() -> mapper.productDaoWrongType(sessionRule.keyspace()))
+    assertThatThrownBy(() -> mapper.productDaoWrongType(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             String.format(
                 "The CQL ks.table: %s.product_wrong_type defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.ProductWrongType declares type mappings that are not supported by the codec registry:\n"
                     + "Field: wrong_type_column, Entity Type: java.lang.Integer, CQL type: TEXT",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
   public void should_throw_when_type_defined_in_udt_does_not_match_type_from_entity() {
-    assertThatThrownBy(() -> mapper.productWithUdtWrongTypeDao(sessionRule.keyspace()))
+    assertThatThrownBy(() -> mapper.productWithUdtWrongTypeDao(sessionExtension.keyspace()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             String.format(
                 "The CQL ks.udt: %s.dimensions_with_wrong_type defined in the entity class: com.datastax.oss.driver.mapper.SchemaValidationIT.DimensionsWithWrongType declares type mappings that are not supported by the codec registry:\n"
                     + "Field: height, Entity Type: java.lang.Integer, CQL type: TEXT",
-                sessionRule.keyspace()));
+                sessionExtension.keyspace()));
   }
 
   @Test
   public void should_not_throw_when_have_correct_pk_and_clustering() {
-    assertThatCode(() -> mapper.productPkAndClusteringDao(sessionRule.keyspace()))
+    assertThatCode(() -> mapper.productPkAndClusteringDao(sessionExtension.keyspace()))
         .doesNotThrowAnyException();
   }
 
@@ -330,7 +338,7 @@ public class SchemaValidationIT extends InventoryITBase {
             SchemaValidationIT_DoesNotExistNoValidationHelper__MapperGenerated.class, Level.WARN);
 
     // when
-    mapper.noValidationDao(sessionRule.keyspace());
+    mapper.noValidationDao(sessionExtension.keyspace());
 
     // then
     // no exceptions, no logs

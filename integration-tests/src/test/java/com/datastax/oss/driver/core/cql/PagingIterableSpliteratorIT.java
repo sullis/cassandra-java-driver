@@ -29,61 +29,56 @@ import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import com.datastax.oss.driver.shaded.guava.common.collect.Lists;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import java.util.ArrayList;
-import java.util.List;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Spliterator;
 import java.util.stream.StreamSupport;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PagingIterableSpliteratorIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.builder(
                     "CREATE TABLE IF NOT EXISTS test (k0 int, k1 int, v int, PRIMARY KEY(k0, k1))")
-                .setExecutionProfile(SESSION_RULE.slowProfile())
+                .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                 .build());
     PreparedStatement prepared =
-        SESSION_RULE.session().prepare("INSERT INTO test (k0, k1, v) VALUES (?, ?, ?)");
+        SESSION_EXTENSION.session().prepare("INSERT INTO test (k0, k1, v) VALUES (?, ?, ?)");
     for (int i = 0; i < 20_000; i += 1_000) {
       BatchStatementBuilder batch = BatchStatement.builder(DefaultBatchType.UNLOGGED);
       for (int j = 0; j < 1_000; j++) {
         int n = i + j;
         batch.addStatement(prepared.bind(0, n, n));
       }
-      SESSION_RULE.session().execute(batch.setExecutionProfile(SESSION_RULE.slowProfile()).build());
+      SESSION_EXTENSION
+          .session()
+          .execute(batch.setExecutionProfile(SESSION_EXTENSION.slowProfile()).build());
     }
   }
 
-  @Test
-  @UseDataProvider("pageSizes")
+  @ParameterizedTest
+  @MethodSource("pageSizes")
   public void should_consume_spliterator(int pageSize, boolean parallel) throws Exception {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     DriverExecutionProfile profile =
         session
             .getContext()
@@ -117,27 +112,26 @@ public class PagingIterableSpliteratorIT {
     assertThat(count).isEqualTo(20_000L);
   }
 
-  @DataProvider
-  public static Iterable<?> pageSizes() {
-    List<List<Object>> arguments = new ArrayList<>();
-    arguments.add(Lists.newArrayList(30_000, false));
-    arguments.add(Lists.newArrayList(20_000, false));
-    arguments.add(Lists.newArrayList(10_000, false));
-    arguments.add(Lists.newArrayList(5_000, false));
-    arguments.add(Lists.newArrayList(500, false));
-    arguments.add(Lists.newArrayList(9_999, false));
-    arguments.add(Lists.newArrayList(10_001, false));
-    arguments.add(Lists.newArrayList(5, false));
-    arguments.add(Lists.newArrayList(19_995, false));
-    arguments.add(Lists.newArrayList(30_000, true));
-    arguments.add(Lists.newArrayList(20_000, true));
-    arguments.add(Lists.newArrayList(10_000, true));
-    arguments.add(Lists.newArrayList(5_000, true));
-    arguments.add(Lists.newArrayList(500, true));
-    arguments.add(Lists.newArrayList(9_999, true));
-    arguments.add(Lists.newArrayList(10_001, true));
-    arguments.add(Lists.newArrayList(5, true));
-    arguments.add(Lists.newArrayList(19_995, true));
-    return arguments;
+  public static Object[][] pageSizes() {
+    return new Object[][] {
+      {30_000, false},
+      {20_000, false},
+      {10_000, false},
+      {5_000, false},
+      {500, false},
+      {9_999, false},
+      {10_001, false},
+      {5, false},
+      {19_995, false},
+      {30_000, true},
+      {20_000, true},
+      {10_000, true},
+      {5_000, true},
+      {500, true},
+      {9_999, true},
+      {10_001, true},
+      {5, true},
+      {19_995, true},
+    };
   }
 }

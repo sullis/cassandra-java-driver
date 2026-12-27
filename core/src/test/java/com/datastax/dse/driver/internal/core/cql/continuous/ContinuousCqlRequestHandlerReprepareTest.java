@@ -28,7 +28,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.DseTestFixtures;
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.cql.continuous.ContinuousAsyncResultSet;
@@ -46,13 +45,14 @@ import com.datastax.oss.protocol.internal.request.Query;
 import com.datastax.oss.protocol.internal.response.Error;
 import com.datastax.oss.protocol.internal.response.error.Unprepared;
 import com.datastax.oss.protocol.internal.response.result.Prepared;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.netty.util.concurrent.Future;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 
 public class ContinuousCqlRequestHandlerReprepareTest extends ContinuousCqlRequestHandlerTestBase {
@@ -74,14 +74,15 @@ public class ContinuousCqlRequestHandlerReprepareTest extends ContinuousCqlReque
 
   @Mock private Future<Void> future;
 
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();
     when(future.isSuccess()).thenReturn(true);
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_prepare_and_retry_on_same_node(DseProtocolVersion version) {
 
     try (RequestHandlerTestHarness harness =
@@ -110,8 +111,8 @@ public class ContinuousCqlRequestHandlerReprepareTest extends ContinuousCqlReque
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_abort_when_prepare_fails_with_unrecoverable_error(DseProtocolVersion version) {
 
     try (RequestHandlerTestHarness harness =
@@ -144,8 +145,8 @@ public class ContinuousCqlRequestHandlerReprepareTest extends ContinuousCqlReque
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_try_next_node_when_prepare_fails_with_recoverable_error(
       DseProtocolVersion version) {
 

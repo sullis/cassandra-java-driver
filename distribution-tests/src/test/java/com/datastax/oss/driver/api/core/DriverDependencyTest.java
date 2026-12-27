@@ -22,12 +22,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.mapper.MapperBuilder;
 import com.datastax.oss.driver.api.querybuilder.QueryBuilder;
-import com.datastax.oss.driver.api.testinfra.CassandraResourceRule;
+import com.datastax.oss.driver.api.testinfra.CassandraResourceExtension;
 import com.datastax.oss.driver.internal.core.util.Reflection;
 import com.datastax.oss.driver.internal.mapper.processor.MapperProcessor;
 import com.datastax.oss.driver.internal.metrics.micrometer.MicrometerMetricsFactory;
 import com.datastax.oss.driver.internal.metrics.microprofile.MicroProfileMetricsFactory;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DriverDependencyTest {
   @Test
@@ -78,7 +78,7 @@ public class DriverDependencyTest {
   public void should_include_test_infra_jar() {
     assertThat(
             Reflection.loadClass(
-                null, "com.datastax.oss.driver.api.testinfra.CassandraResourceRule"))
-        .isEqualTo(CassandraResourceRule.class);
+                null, "com.datastax.oss.driver.api.testinfra.CassandraResourceExtension"))
+        .isEqualTo(CassandraResourceExtension.class);
   }
 }

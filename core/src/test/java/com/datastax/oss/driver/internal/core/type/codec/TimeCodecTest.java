@@ -18,12 +18,13 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TimeCodecTest extends CodecTestBase<LocalTime> {
 
@@ -43,14 +44,15 @@ public class TimeCodecTest extends CodecTestBase<LocalTime> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x0000000000000000" + "0000");
+    assertThatThrownBy(() -> decode("0x0000000000000000" + "0000"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -77,9 +79,9 @@ public class TimeCodecTest extends CodecTestBase<LocalTime> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a time");
+    assertThatThrownBy(() -> parse("not a time")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

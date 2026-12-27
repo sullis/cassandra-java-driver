@@ -18,12 +18,13 @@
 package com.datastax.oss.driver.internal.core.metadata.token;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.metadata.token.TokenRange;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Covers the methods that don't depend on the underlying factory (we use Murmur3 as the
@@ -115,9 +116,10 @@ public class TokenRangeTest {
         .isEqualTo(ImmutableList.of(range(20, -30)));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_compute_intersection_when_ranges_dont_intersect() {
-    range(1, 2).intersectWith(range(2, 3));
+    assertThatThrownBy(() -> range(1, 2).intersectWith(range(2, 3)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -170,9 +172,10 @@ public class TokenRangeTest {
     assertThat(minTo(5).mergeWith(range(5, 7))).isEqualTo(minTo(7));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_not_merge_with_nonadjacent_and_disjoint_ranges() {
-    range(0, 5).mergeWith(range(7, 14));
+    assertThatThrownBy(() -> range(0, 5).mergeWith(range(7, 14)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -212,9 +215,10 @@ public class TokenRangeTest {
     }
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_not_split_empty_token_range() {
-    range(0, 0).splitEvenly(1);
+    assertThatThrownBy(() -> range(0, 0).splitEvenly(1))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

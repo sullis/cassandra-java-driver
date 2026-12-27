@@ -27,8 +27,7 @@ import com.datastax.oss.driver.api.core.UnsupportedProtocolVersionException;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.protocol.internal.request.Query;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -38,15 +37,15 @@ import com.datastax.oss.simulacron.server.BoundCluster;
 import com.datastax.oss.simulacron.server.BoundNode;
 import com.datastax.oss.simulacron.server.BoundTopic;
 import java.util.stream.Stream;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
 /**
  * Covers protocol re-negotiation with a mixed cluster: if, after the initial connection and the
  * first node list refresh, we find out that some nodes only support a lower version, reconnect the
  * control connection immediately.
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ProtocolVersionMixedClusterIT {
 
   @Test
@@ -173,7 +172,7 @@ public class ProtocolVersionMixedClusterIT {
     for (int i = 1; i < versions.length; i++) {
       dc0.addNode().withCassandraVersion(versions[i]).build();
     }
-    return SimulacronRule.server.register(clusterSpec);
+    return SimulacronExtension.server.register(clusterSpec);
   }
 
   private Stream<QueryLog> queries(BoundTopic<?, ?> topic) {

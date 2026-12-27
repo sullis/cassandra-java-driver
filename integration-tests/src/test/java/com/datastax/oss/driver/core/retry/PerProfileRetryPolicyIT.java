@@ -21,6 +21,7 @@ import static com.datastax.oss.driver.assertions.Assertions.assertThat;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.noRows;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.unavailable;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.ConsistencyLevel;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -38,33 +39,35 @@ import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
 import com.datastax.oss.driver.api.core.servererrors.WriteType;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.api.testinfra.simulacron.QueryCounter;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.retry.DefaultRetryPolicy;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.List;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PerProfileRetryPolicyIT {
 
   // Shared across all tests methods.
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(2));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withClass(
@@ -78,26 +81,23 @@ public class PerProfileRetryPolicyIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
   private static String QUERY_STRING = "select * from foo";
   private static final SimpleStatement QUERY = SimpleStatement.newInstance(QUERY_STRING);
 
   private final QueryCounter counter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter((l) -> l.getQuery().equals(QUERY_STRING))
           .build();
 
-  @Before
+  @BeforeEach
   public void clear() {
-    SIMULACRON_RULE.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     // node 0 will return an unavailable to query.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(0)
         .prime(
@@ -106,10 +106,10 @@ public class PerProfileRetryPolicyIT {
                     unavailable(
                         com.datastax.oss.simulacron.common.codec.ConsistencyLevel.ONE, 1, 0)));
     // node 1 will return a valid empty rows response.
-    SIMULACRON_RULE.cluster().node(1).prime(when(QUERY_STRING).then(noRows()));
+    SIMULACRON_EXTENSION.cluster().node(1).prime(when(QUERY_STRING).then(noRows()));
 
     // sanity checks
-    DriverContext context = SESSION_RULE.session().getContext();
+    DriverContext context = SESSION_EXTENSION.session().getContext();
     DriverConfig config = context.getConfig();
     assertThat(config.getProfiles()).containsKeys("profile1", "profile2");
 
@@ -127,17 +127,22 @@ public class PerProfileRetryPolicyIT {
     assertThat(policy1).isInstanceOf(NoRetryPolicy.class);
   }
 
-  @Test(expected = UnavailableException.class)
+  @Test
   public void should_use_policy_from_request_profile() {
-    // since profile1 uses a NoRetryPolicy, UnavailableException should surface to client.
-    SESSION_RULE.session().execute(QUERY.setExecutionProfileName("profile1"));
+    assertThatThrownBy(
+            () ->
+                // since profile1 uses a NoRetryPolicy, UnavailableException should surface to
+                // client.
+                SESSION_EXTENSION.session().execute(QUERY.setExecutionProfileName("profile1")))
+        .isInstanceOf(UnavailableException.class);
   }
 
   @Test
   public void should_use_policy_from_config_when_not_configured_in_request_profile() {
     // since profile2 has no configured retry policy, it should defer to configuration which uses
     // DefaultRetryPolicy, which should try request on next host (host 1).
-    ResultSet result = SESSION_RULE.session().execute(QUERY.setExecutionProfileName("profile2"));
+    ResultSet result =
+        SESSION_EXTENSION.session().execute(QUERY.setExecutionProfileName("profile2"));
 
     // expect an unavailable exception to be present in errors.
     List<Map.Entry<Node, Throwable>> errors = result.getExecutionInfo().getErrors();

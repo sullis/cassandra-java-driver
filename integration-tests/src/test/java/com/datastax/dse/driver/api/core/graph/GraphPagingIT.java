@@ -23,7 +23,6 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 import com.codahale.metrics.Timer;
 import com.datastax.dse.driver.api.core.config.DseDriverOption;
-import com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase;
 import com.datastax.dse.driver.api.core.metrics.DseNodeMetric;
 import com.datastax.dse.driver.api.core.metrics.DseSessionMetric;
 import com.datastax.dse.driver.internal.core.graph.MultiPageGraphResultSet;
@@ -34,14 +33,12 @@ import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metrics.Metrics;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.util.CountingIterator;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.net.SocketAddress;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -49,24 +46,28 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "6.8.0",
     description = "Graph paging requires DSE 6.8+")
-@RunWith(DataProviderRunner.class)
 public class GraphPagingIT {
 
-  private static final CustomCcmRule CCM_RULE = GraphTestSupport.GRAPH_CCM_RULE_BUILDER.build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      GraphTestSupport.GRAPH_CCM_EXTENSION_BUILDER.build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      GraphTestSupport.getCoreGraphSessionBuilder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      GraphTestSupport.getCoreGraphSessionBuilder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withStringList(
@@ -78,12 +79,9 @@ public class GraphPagingIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             ScriptGraphStatement.newInstance(
@@ -92,21 +90,22 @@ public class GraphPagingIT {
                         + ".clusterBy('cc', Int)"
                         + ".property('name', Text)"
                         + ".create();")
-                .setGraphName(SESSION_RULE.getGraphName()));
+                .setGraphName(SESSION_EXTENSION.getGraphName()));
     for (int i = 1; i <= 100; i++) {
-      SESSION_RULE
+      SESSION_EXTENSION
           .session()
           .execute(
               ScriptGraphStatement.newInstance(
                       String.format(
                           "g.addV('person').property('pk',0).property('cc',%d).property('name', '%s');",
                           i, "user" + i))
-                  .setGraphName(SESSION_RULE.getGraphName()));
+                  .setGraphName(SESSION_EXTENSION.getGraphName()));
     }
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void synchronous_paging_with_options(Options options) {
     // given
     DriverExecutionProfile profile = enableGraphPaging(options, PagingEnabledOptions.ENABLED);
@@ -118,11 +117,11 @@ public class GraphPagingIT {
 
     // when
     GraphResultSet result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
@@ -139,11 +138,12 @@ public class GraphPagingIT {
     assertThat(result.getRequestExecutionInfo().getCoordinator().getEndPoint().resolve())
         .isEqualTo(firstCcmNode());
     assertIfMultiPage(result, options.expectedPages);
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void synchronous_paging_with_options_when_auto(Options options) {
     // given
     DriverExecutionProfile profile = enableGraphPaging(options, PagingEnabledOptions.AUTO);
@@ -155,11 +155,11 @@ public class GraphPagingIT {
 
     // when
     GraphResultSet result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
@@ -177,7 +177,7 @@ public class GraphPagingIT {
         .isEqualTo(firstCcmNode());
 
     assertIfMultiPage(result, options.expectedPages);
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
   private void assertIfMultiPage(GraphResultSet result, int expectedPages) {
@@ -190,8 +190,9 @@ public class GraphPagingIT {
     }
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void synchronous_options_with_paging_disabled_should_fallback_to_single_page(
       Options options) {
     // given
@@ -204,11 +205,11 @@ public class GraphPagingIT {
 
     // when
     GraphResultSet result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
@@ -224,11 +225,12 @@ public class GraphPagingIT {
     assertThat(result.getRequestExecutionInfo()).isNotNull();
     assertThat(result.getRequestExecutionInfo().getCoordinator().getEndPoint().resolve())
         .isEqualTo(firstCcmNode());
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void asynchronous_paging_with_options(Options options)
       throws ExecutionException, InterruptedException {
     // given
@@ -241,21 +243,22 @@ public class GraphPagingIT {
 
     // when
     CompletionStage<AsyncGraphResultSet> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
     // then
     checkAsyncResult(result, options, 0, 1, new ArrayList<>());
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void asynchronous_paging_with_options_when_auto(Options options)
       throws ExecutionException, InterruptedException {
     // given
@@ -268,21 +271,22 @@ public class GraphPagingIT {
 
     // when
     CompletionStage<AsyncGraphResultSet> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
     // then
     checkAsyncResult(result, options, 0, 1, new ArrayList<>());
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
-  @UseDataProvider(location = ContinuousPagingITBase.class, value = "pagingOptions")
-  @Test
+  @MethodSource(
+      "com.datastax.dse.driver.api.core.cql.continuous.ContinuousPagingITBase#pagingOptions")
+  @ParameterizedTest
   public void asynchronous_options_with_paging_disabled_should_fallback_to_single_page(
       Options options) throws ExecutionException, InterruptedException {
     // given
@@ -295,11 +299,11 @@ public class GraphPagingIT {
 
     // when
     CompletionStage<AsyncGraphResultSet> result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .executeAsync(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
 
@@ -310,7 +314,7 @@ public class GraphPagingIT {
       assertThat(node.asString()).isEqualTo("user" + i);
     }
     assertThat(asyncGraphResultSet.remaining()).isEqualTo(0);
-    validateMetrics(SESSION_RULE.session());
+    validateMetrics(SESSION_EXTENSION.session());
   }
 
   private void checkAsyncResult(
@@ -371,11 +375,11 @@ public class GraphPagingIT {
     // when
     GraphStatement statement =
         ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-            .setGraphName(SESSION_RULE.getGraphName())
+            .setGraphName(SESSION_EXTENSION.getGraphName())
             .setTraversalSource("g")
             .setExecutionProfile(profile);
     MultiPageGraphResultSet results =
-        (MultiPageGraphResultSet) SESSION_RULE.session().execute(statement);
+        (MultiPageGraphResultSet) SESSION_EXTENSION.session().execute(statement);
 
     assertThat(((MultiPageGraphResultSet.RowIterator) results.iterator()).isCancelled()).isFalse();
     assertThat(((CountingIterator) results.iterator()).remaining()).isEqualTo(10);
@@ -397,13 +401,13 @@ public class GraphPagingIT {
 
     // when
     try {
-      CCM_RULE.getCcmBridge().pause(1);
+      CCM_EXTENSION.getCcmBridge().pause(1);
       try {
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setExecutionProfile(profile));
         fail("Expecting DriverTimeoutException");
@@ -411,7 +415,7 @@ public class GraphPagingIT {
         assertThat(e).hasMessage("Query timed out after " + timeout);
       }
     } finally {
-      CCM_RULE.getCcmBridge().resume(1);
+      CCM_EXTENSION.getCcmBridge().resume(1);
     }
   }
 
@@ -422,13 +426,13 @@ public class GraphPagingIT {
 
     // when
     try {
-      CCM_RULE.getCcmBridge().pause(1);
+      CCM_EXTENSION.getCcmBridge().pause(1);
       try {
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                    .setGraphName(SESSION_RULE.getGraphName())
+                    .setGraphName(SESSION_EXTENSION.getGraphName())
                     .setTraversalSource("g")
                     .setTimeout(timeout));
         fail("Expecting DriverTimeoutException");
@@ -436,7 +440,7 @@ public class GraphPagingIT {
         assertThat(e).hasMessage("Query timed out after " + timeout);
       }
     } finally {
-      CCM_RULE.getCcmBridge().resume(1);
+      CCM_EXTENSION.getCcmBridge().resume(1);
     }
   }
 
@@ -449,13 +453,13 @@ public class GraphPagingIT {
 
     // when
     try {
-      CCM_RULE.getCcmBridge().pause(1);
+      CCM_EXTENSION.getCcmBridge().pause(1);
       CompletionStage<AsyncGraphResultSet> result =
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .executeAsync(
                   ScriptGraphStatement.newInstance("g.V().hasLabel('person').values('name')")
-                      .setGraphName(SESSION_RULE.getGraphName())
+                      .setGraphName(SESSION_EXTENSION.getGraphName())
                       .setTraversalSource("g")
                       .setExecutionProfile(profile));
       result.toCompletableFuture().get();
@@ -463,12 +467,12 @@ public class GraphPagingIT {
     } catch (ExecutionException e) {
       assertThat(e.getCause()).hasMessage("Query timed out after " + timeout);
     } finally {
-      CCM_RULE.getCcmBridge().resume(1);
+      CCM_EXTENSION.getCcmBridge().resume(1);
     }
   }
 
   private DriverExecutionProfile enableGraphPaging() {
-    return SESSION_RULE
+    return SESSION_EXTENSION
         .session()
         .getContext()
         .getConfig()
@@ -478,7 +482,7 @@ public class GraphPagingIT {
 
   private DriverExecutionProfile enableGraphPaging(
       Options options, PagingEnabledOptions pagingEnabledOptions) {
-    return SESSION_RULE
+    return SESSION_EXTENSION
         .session()
         .getContext()
         .getConfig()
@@ -491,7 +495,7 @@ public class GraphPagingIT {
   }
 
   private SocketAddress firstCcmNode() {
-    return CCM_RULE.getContactPoints().iterator().next().resolve();
+    return CCM_EXTENSION.getContactPoints().iterator().next().resolve();
   }
 
   private void validateMetrics(CqlSession session) {

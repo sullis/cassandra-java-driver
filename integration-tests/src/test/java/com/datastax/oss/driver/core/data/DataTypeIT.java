@@ -18,7 +18,7 @@
 package com.datastax.oss.driver.core.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -46,9 +46,8 @@ import com.datastax.oss.driver.api.core.type.SetType;
 import com.datastax.oss.driver.api.core.type.TupleType;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.type.DefaultListType;
 import com.datastax.oss.driver.internal.core.type.DefaultMapType;
 import com.datastax.oss.driver.internal.core.type.DefaultSetType;
@@ -56,9 +55,7 @@ import com.datastax.oss.driver.internal.core.type.DefaultTupleType;
 import com.datastax.oss.driver.internal.core.type.DefaultUserDefinedType;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
 import com.datastax.oss.protocol.internal.util.Bytes;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.InetAddress;
@@ -73,31 +70,32 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@Category(ParallelizableTests.class)
-@RunWith(DataProviderRunner.class)
+@Tag("ParallelizableTests")
 public class DataTypeIT {
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @Rule public TestName name = new TestName();
+  public String name;
 
   private static final Map<DataType, String> typeToColumnName = new HashMap<>();
 
@@ -109,7 +107,6 @@ public class DataTypeIT {
 
   private static final String tableName = "data_types_it";
 
-  @DataProvider
   public static Object[][] primitiveTypeSamples() {
     InetAddress address;
     try {
@@ -152,7 +149,7 @@ public class DataTypeIT {
           }
         };
 
-    Version version = CCM_RULE.getCassandraVersion();
+    Version version = CCM_EXTENSION.getCassandraVersion();
     // Filter types if they aren't supported by cassandra version in use.
     return Arrays.stream(samples)
         .filter(
@@ -171,7 +168,6 @@ public class DataTypeIT {
         .toArray(Object[][]::new);
   }
 
-  @DataProvider
   @SuppressWarnings("unchecked")
   public static Object[][] typeSamples() {
     Object[][] primitiveSamples = primitiveTypeSamples();
@@ -250,7 +246,7 @@ public class DataTypeIT {
 
               UserDefinedType udt =
                   new DefaultUserDefinedType(
-                      SESSION_RULE.keyspace(),
+                      SESSION_EXTENSION.keyspace(),
                       CqlIdentifier.fromCql(userTypeFor(types)),
                       false,
                       typeNames,
@@ -265,7 +261,7 @@ public class DataTypeIT {
               UdtValue udtValue2 = udt.newValue(1, o[1]);
               samples.add(new Object[] {udt, udtValue2});
 
-              if (CCM_RULE.getCassandraVersion().compareTo(Version.parse("5.0")) >= 0) {
+              if (CCM_EXTENSION.getCassandraVersion().compareTo(Version.parse("5.0")) >= 0) {
                 // vector of type
                 CqlVector<?> vector = CqlVector.newInstance(o[1]);
                 samples.add(new Object[] {DataTypes.vectorOf(dataType, 1), vector});
@@ -276,10 +272,10 @@ public class DataTypeIT {
         .toArray(Object[][]::new);
   }
 
-  @DataProvider
   public static Object[][] addVectors() {
     Object[][] previousSamples = typeSamples();
-    if (CCM_RULE.getCassandraVersion().compareTo(Version.parse("5.0")) < 0) return previousSamples;
+    if (CCM_EXTENSION.getCassandraVersion().compareTo(Version.parse("5.0")) < 0)
+      return previousSamples;
     return Arrays.stream(previousSamples)
         .flatMap(
             o -> {
@@ -294,7 +290,7 @@ public class DataTypeIT {
         .toArray(Object[][]::new);
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void createTable() {
     // Create a table with all types being tested with.
     // This is a bit more lenient than creating a table for each sample, which would put a lot of
@@ -315,14 +311,14 @@ public class DataTypeIT {
       }
     }
 
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.builder(
                     String.format(
                         "CREATE TABLE IF NOT EXISTS %s (k int primary key, %s)",
                         tableName, String.join(",", columnData)))
-                .setExecutionProfile(SESSION_RULE.slowProfile())
+                .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                 .build());
   }
 
@@ -334,11 +330,12 @@ public class DataTypeIT {
     return keyCounter.incrementAndGet();
   }
 
-  @UseDataProvider("addVectors")
-  @Test
+  @MethodSource("addVectors")
+  @ParameterizedTest
   public <K> void should_insert_non_primary_key_column_simple_statement_using_format(
       DataType dataType, K value, K expectedPrimitiveValue) {
-    TypeCodec<K> codec = SESSION_RULE.session().getContext().getCodecRegistry().codecFor(dataType);
+    TypeCodec<K> codec =
+        SESSION_EXTENSION.session().getContext().getCodecRegistry().codecFor(dataType);
 
     int key = nextKey();
     String columnName = columnNameFor(dataType);
@@ -351,7 +348,7 @@ public class DataTypeIT {
             .addPositionalValue(key)
             .build();
 
-    SESSION_RULE.session().execute(insert);
+    SESSION_EXTENSION.session().execute(insert);
 
     SimpleStatement select =
         SimpleStatement.builder(String.format("SELECT %s FROM %s where k=?", columnName, tableName))
@@ -361,8 +358,8 @@ public class DataTypeIT {
     readValue(select, dataType, value, expectedPrimitiveValue);
   }
 
-  @UseDataProvider("addVectors")
-  @Test
+  @MethodSource("addVectors")
+  @ParameterizedTest
   public <K> void should_insert_non_primary_key_column_simple_statement_positional_value(
       DataType dataType, K value, K expectedPrimitiveValue) {
     int key = nextKey();
@@ -374,7 +371,7 @@ public class DataTypeIT {
             .addPositionalValues(key, value)
             .build();
 
-    SESSION_RULE.session().execute(insert);
+    SESSION_EXTENSION.session().execute(insert);
 
     SimpleStatement select =
         SimpleStatement.builder(String.format("SELECT %s FROM %s where k=?", columnName, tableName))
@@ -384,8 +381,8 @@ public class DataTypeIT {
     readValue(select, dataType, value, expectedPrimitiveValue);
   }
 
-  @UseDataProvider("addVectors")
-  @Test
+  @MethodSource("addVectors")
+  @ParameterizedTest
   public <K> void should_insert_non_primary_key_column_simple_statement_named_value(
       DataType dataType, K value, K expectedPrimitiveValue) {
     int key = nextKey();
@@ -398,7 +395,7 @@ public class DataTypeIT {
             .addNamedValue("v", value)
             .build();
 
-    SESSION_RULE.session().execute(insert);
+    SESSION_EXTENSION.session().execute(insert);
 
     SimpleStatement select =
         SimpleStatement.builder(String.format("SELECT %s FROM %s where k=?", columnName, tableName))
@@ -408,8 +405,8 @@ public class DataTypeIT {
     readValue(select, dataType, value, expectedPrimitiveValue);
   }
 
-  @UseDataProvider("addVectors")
-  @Test
+  @MethodSource("addVectors")
+  @ParameterizedTest
   public <K> void should_insert_non_primary_key_column_bound_statement_positional_value(
       DataType dataType, K value, K expectedPrimitiveValue) {
     int key = nextKey();
@@ -420,25 +417,25 @@ public class DataTypeIT {
                 String.format("INSERT INTO %s (k, %s) values (?, ?)", tableName, columnName))
             .build();
 
-    PreparedStatement preparedInsert = SESSION_RULE.session().prepare(insert);
+    PreparedStatement preparedInsert = SESSION_EXTENSION.session().prepare(insert);
     BoundStatementBuilder boundBuilder = preparedInsert.boundStatementBuilder();
     boundBuilder = setValue(0, boundBuilder, DataTypes.INT, key);
     boundBuilder = setValue(1, boundBuilder, dataType, value);
     BoundStatement boundInsert = boundBuilder.build();
-    SESSION_RULE.session().execute(boundInsert);
+    SESSION_EXTENSION.session().execute(boundInsert);
 
     SimpleStatement select =
         SimpleStatement.builder(String.format("SELECT %s FROM %s where k=?", columnName, tableName))
             .build();
 
-    PreparedStatement preparedSelect = SESSION_RULE.session().prepare(select);
+    PreparedStatement preparedSelect = SESSION_EXTENSION.session().prepare(select);
     BoundStatement boundSelect = setValue(0, preparedSelect.bind(), DataTypes.INT, key);
 
     readValue(boundSelect, dataType, value, expectedPrimitiveValue);
   }
 
-  @UseDataProvider("addVectors")
-  @Test
+  @MethodSource("addVectors")
+  @ParameterizedTest
   public <K> void should_insert_non_primary_key_column_bound_statement_named_value(
       DataType dataType, K value, K expectedPrimitiveValue) {
     int key = nextKey();
@@ -449,19 +446,19 @@ public class DataTypeIT {
                 String.format("INSERT INTO %s (k, %s) values (:k, :v)", tableName, columnName))
             .build();
 
-    PreparedStatement preparedInsert = SESSION_RULE.session().prepare(insert);
+    PreparedStatement preparedInsert = SESSION_EXTENSION.session().prepare(insert);
     BoundStatementBuilder boundBuilder = preparedInsert.boundStatementBuilder();
     boundBuilder = setValue("k", boundBuilder, DataTypes.INT, key);
     boundBuilder = setValue("v", boundBuilder, dataType, value);
     BoundStatement boundInsert = boundBuilder.build();
-    SESSION_RULE.session().execute(boundInsert);
+    SESSION_EXTENSION.session().execute(boundInsert);
 
     SimpleStatement select =
         SimpleStatement.builder(
                 String.format("SELECT %s FROM %s where k=:k", columnName, tableName))
             .build();
 
-    PreparedStatement preparedSelect = SESSION_RULE.session().prepare(select);
+    PreparedStatement preparedSelect = SESSION_EXTENSION.session().prepare(select);
     BoundStatement boundSelect = setValue("k", preparedSelect.bind(), DataTypes.INT, key);
     boundSelect = boundSelect.setInt("k", key);
 
@@ -471,8 +468,8 @@ public class DataTypeIT {
   private static <S extends SettableByIndex<S>> S setValue(
       int index, S bs, DataType dataType, Object value) {
     TypeCodec<Object> codec =
-        SESSION_RULE.session() != null
-            ? SESSION_RULE.session().getContext().getCodecRegistry().codecFor(dataType)
+        SESSION_EXTENSION.session() != null
+            ? SESSION_EXTENSION.session().getContext().getCodecRegistry().codecFor(dataType)
             : null;
 
     // set to null if value is null instead of getting possible NPE when casting from null to
@@ -563,8 +560,8 @@ public class DataTypeIT {
   private static <S extends SettableByName<S>> S setValue(
       String name, S bs, DataType dataType, Object value) {
     TypeCodec<Object> codec =
-        SESSION_RULE.session() != null
-            ? SESSION_RULE.session().getContext().getCodecRegistry().codecFor(dataType)
+        SESSION_EXTENSION.session() != null
+            ? SESSION_EXTENSION.session().getContext().getCodecRegistry().codecFor(dataType)
             : null;
 
     // set to null if value is null instead of getting possible NPE when casting from null to
@@ -655,8 +652,8 @@ public class DataTypeIT {
   private <K> void readValue(
       Statement<?> select, DataType dataType, K value, K expectedPrimitiveValue) {
     TypeCodec<Object> codec =
-        SESSION_RULE.session().getContext().getCodecRegistry().codecFor(dataType);
-    ResultSet result = SESSION_RULE.session().execute(select);
+        SESSION_EXTENSION.session().getContext().getCodecRegistry().codecFor(dataType);
+    ResultSet result = SESSION_EXTENSION.session().execute(select);
 
     String columnName = columnNameFor(dataType);
 
@@ -779,7 +776,7 @@ public class DataTypeIT {
     }
 
     // Decode directly using the codec
-    ProtocolVersion protocolVersion = SESSION_RULE.session().getContext().getProtocolVersion();
+    ProtocolVersion protocolVersion = SESSION_EXTENSION.session().getContext().getProtocolVersion();
     assertThat(codec.decode(row.getBytesUnsafe(columnName), protocolVersion)).isEqualTo(value);
     assertThat(codec.decode(row.getBytesUnsafe(0), protocolVersion)).isEqualTo(value);
   }
@@ -797,14 +794,14 @@ public class DataTypeIT {
         fieldParts.add(fieldName + " " + fieldType);
       }
 
-      SESSION_RULE
+      SESSION_EXTENSION
           .session()
           .execute(
               SimpleStatement.builder(
                       String.format(
                           "CREATE TYPE IF NOT EXISTS %s (%s)",
                           udt.getName().asCql(false), String.join(",", fieldParts)))
-                  .setExecutionProfile(SESSION_RULE.slowProfile())
+                  .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                   .build());
 
       // Chances are the UDT isn't labeled as frozen in the context we're given, so we add it as
@@ -823,6 +820,14 @@ public class DataTypeIT {
       String typeName = "udt_" + typeCounter.incrementAndGet();
       userTypeToTypeName.put(dataTypes, typeName);
       return typeName;
+    }
+  }
+
+  @BeforeEach
+  public void setup(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
     }
   }
 }

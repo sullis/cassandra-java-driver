@@ -18,6 +18,8 @@
 package com.datastax.oss.driver.api.core.specex;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
@@ -27,20 +29,20 @@ import com.datastax.oss.driver.api.core.context.DriverContext;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.internal.core.specex.ConstantSpeculativeExecutionPolicy;
 import java.time.Duration;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ConstantSpeculativeExecutionPolicyTest {
   @Mock private DriverContext context;
   @Mock private DriverConfig config;
   @Mock private DriverExecutionProfile defaultProfile;
   @Mock private Request request;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getConfig()).thenReturn(config);
     when(config.getProfile(DriverExecutionProfile.DEFAULT_NAME)).thenReturn(defaultProfile);
@@ -49,20 +51,29 @@ public class ConstantSpeculativeExecutionPolicyTest {
   private void mockOptions(int maxExecutions, long constantDelayMillis) {
     when(defaultProfile.getInt(DefaultDriverOption.SPECULATIVE_EXECUTION_MAX))
         .thenReturn(maxExecutions);
-    when(defaultProfile.getDuration(DefaultDriverOption.SPECULATIVE_EXECUTION_DELAY))
+    lenient()
+        .when(defaultProfile.getDuration(DefaultDriverOption.SPECULATIVE_EXECUTION_DELAY))
         .thenReturn(Duration.ofMillis(constantDelayMillis));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_delay_negative() {
-    mockOptions(1, -10);
-    new ConstantSpeculativeExecutionPolicy(context, DriverExecutionProfile.DEFAULT_NAME);
+    assertThatThrownBy(
+            () -> {
+              mockOptions(1, -10);
+              new ConstantSpeculativeExecutionPolicy(context, DriverExecutionProfile.DEFAULT_NAME);
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_max_less_than_one() {
-    mockOptions(0, 10);
-    new ConstantSpeculativeExecutionPolicy(context, DriverExecutionProfile.DEFAULT_NAME);
+    assertThatThrownBy(
+            () -> {
+              mockOptions(0, 10);
+              new ConstantSpeculativeExecutionPolicy(context, DriverExecutionProfile.DEFAULT_NAME);
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

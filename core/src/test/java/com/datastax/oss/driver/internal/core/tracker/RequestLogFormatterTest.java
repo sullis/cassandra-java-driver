@@ -18,7 +18,7 @@
 package com.datastax.oss.driver.internal.core.tracker;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
 import com.datastax.oss.driver.api.core.ProtocolVersion;
@@ -43,13 +43,13 @@ import com.datastax.oss.protocol.internal.response.result.RawType;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.util.Collections;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class RequestLogFormatterTest {
 
   @Mock private DriverContext context;
@@ -57,10 +57,10 @@ public class RequestLogFormatterTest {
 
   private RequestLogFormatter formatter;
 
-  @Before
+  @BeforeEach
   public void setup() {
-    when(context.getCodecRegistry()).thenReturn(CodecRegistry.DEFAULT);
-    when(context.getProtocolVersion()).thenReturn(protocolVersion);
+    lenient().when(context.getCodecRegistry()).thenReturn(CodecRegistry.DEFAULT);
+    lenient().when(context.getProtocolVersion()).thenReturn(protocolVersion);
 
     formatter = new RequestLogFormatter(context);
   }

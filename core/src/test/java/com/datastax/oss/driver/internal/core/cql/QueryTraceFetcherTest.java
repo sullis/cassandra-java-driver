@@ -21,6 +21,7 @@ import static com.datastax.oss.driver.Assertions.assertThat;
 import static com.datastax.oss.driver.Assertions.assertThatStage;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -57,15 +58,15 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class QueryTraceFetcherTest {
 
   private static final UUID TRACING_ID = UUID.randomUUID();
@@ -83,13 +84,14 @@ public class QueryTraceFetcherTest {
 
   @Captor private ArgumentCaptor<SimpleStatement> statementCaptor;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getNettyOptions()).thenReturn(nettyOptions);
     when(nettyOptions.adminEventExecutorGroup()).thenReturn(adminEventExecutorGroup);
     when(adminEventExecutorGroup.next()).thenReturn(eventExecutor);
     // Always execute scheduled tasks immediately:
-    when(eventExecutor.schedule(any(Runnable.class), anyLong(), any(TimeUnit.class)))
+    lenient()
+        .when(eventExecutor.schedule(any(Runnable.class), anyLong(), any(TimeUnit.class)))
         .thenAnswer(
             invocation -> {
               Runnable runnable = invocation.getArgument(0);
@@ -305,20 +307,21 @@ public class QueryTraceFetcherTest {
   private CompletionStage<AsyncResultSet> sessionRow(Integer duration) {
     Row row = mock(Row.class);
     ColumnDefinitions definitions = mock(ColumnDefinitions.class);
-    when(row.getColumnDefinitions()).thenReturn(definitions);
-    when(row.getString("request")).thenReturn("mock request");
+    lenient().when(row.getColumnDefinitions()).thenReturn(definitions);
+    lenient().when(row.getString("request")).thenReturn("mock request");
     if (duration == null) {
       when(row.isNull("duration")).thenReturn(true);
     } else {
       when(row.getInt("duration")).thenReturn(duration);
     }
-    when(row.getInetAddress("coordinator")).thenReturn(address);
-    when(definitions.contains("coordinator_port")).thenReturn(true);
-    when(row.getInt("coordinator_port")).thenReturn(PORT);
-    when(row.getMap("parameters", String.class, String.class))
+    lenient().when(row.getInetAddress("coordinator")).thenReturn(address);
+    lenient().when(definitions.contains("coordinator_port")).thenReturn(true);
+    lenient().when(row.getInt("coordinator_port")).thenReturn(PORT);
+    lenient()
+        .when(row.getMap("parameters", String.class, String.class))
         .thenReturn(ImmutableMap.of("key1", "value1", "key2", "value2"));
-    when(row.isNull("started_at")).thenReturn(false);
-    when(row.getInstant("started_at")).thenReturn(Instant.EPOCH);
+    lenient().when(row.isNull("started_at")).thenReturn(false);
+    lenient().when(row.getInstant("started_at")).thenReturn(Instant.EPOCH);
 
     AsyncResultSet rs = mock(AsyncResultSet.class);
     when(rs.one()).thenReturn(row);

@@ -30,7 +30,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.api.core.graph.AsyncGraphResultSet;
 import com.datastax.dse.driver.api.core.graph.GraphStatement;
 import com.datastax.dse.driver.api.core.metrics.DseNodeMetric;
@@ -49,16 +48,14 @@ import com.datastax.oss.driver.internal.core.metrics.NodeMetricUpdater;
 import com.datastax.oss.driver.internal.core.util.concurrent.CapturingTimer.CapturedTimeout;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
 import com.datastax.oss.protocol.internal.response.Error;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -66,7 +63,6 @@ import org.mockito.MockitoAnnotations;
  * These tests are almost exact copies of {@link
  * com.datastax.oss.driver.internal.core.cql.CqlRequestHandlerSpeculativeExecutionTest}.
  */
-@RunWith(DataProviderRunner.class)
 public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
 
   @Mock DefaultNode node1;
@@ -79,7 +75,7 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
 
   @Mock GraphSupportChecker graphSupportChecker;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
     when(node1.getMetricUpdater()).thenReturn(nodeMetricUpdater1);
@@ -92,8 +88,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
         .thenReturn(GraphProtocol.GRAPH_BINARY_1_0);
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "nonIdempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#nonIdempotentGraphConfig")
   public void should_not_schedule_speculative_executions_if_not_idempotent(
       boolean defaultIdempotence, GraphStatement<?> statement) {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -125,8 +121,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_schedule_speculative_executions(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -193,8 +189,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_not_start_execution_if_result_complete(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -260,8 +256,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_fail_if_no_nodes(boolean defaultIdempotence, GraphStatement<?> statement) {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
         GraphRequestHandlerTestHarness.builder().withDefaultIdempotence(defaultIdempotence);
@@ -291,8 +287,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_fail_if_no_more_nodes_and_initial_execution_is_last(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -352,8 +348,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_fail_if_no_more_nodes_and_speculative_execution_is_last(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -414,8 +410,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_retry_in_speculative_executions(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =
@@ -472,8 +468,8 @@ public class ContinuousGraphRequestHandlerSpeculativeExecutionTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = DseTestDataProviders.class, value = "idempotentGraphConfig")
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#idempotentGraphConfig")
   public void should_stop_retrying_other_executions_if_result_complete(
       boolean defaultIdempotence, GraphStatement<?> statement) throws Exception {
     GraphRequestHandlerTestHarness.Builder harnessBuilder =

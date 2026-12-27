@@ -43,8 +43,8 @@ import io.netty.channel.DefaultEventLoopGroup;
 import io.netty.channel.EventLoop;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.verification.VerificationWithTimeout;
@@ -67,7 +67,7 @@ abstract class ChannelPoolTestBase {
   protected EventBus eventBus;
   private DefaultEventLoopGroup adminEventLoopGroup;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -93,7 +93,7 @@ abstract class ChannelPoolTestBase {
     node = TestNodeFactory.newNode(1, context);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     adminEventLoopGroup.shutdownGracefully(100, 200, TimeUnit.MILLISECONDS);
   }

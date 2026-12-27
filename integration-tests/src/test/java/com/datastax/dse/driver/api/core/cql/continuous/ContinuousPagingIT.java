@@ -32,16 +32,13 @@ import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.driver.shaded.guava.common.util.concurrent.Uninterruptibles;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
@@ -52,26 +49,29 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "5.1.0",
     description = "Continuous paging is only available from 5.1.0 onwards")
-@Category(ParallelizableTests.class)
-@RunWith(DataProviderRunner.class)
+@Tag("ParallelizableTests")
 public class ContinuousPagingIT extends ContinuousPagingITBase {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withStringList(
@@ -83,11 +83,9 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
                   .build())
           .build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
-    initialize(sessionRule.session(), sessionRule.slowProfile());
+    initialize(sessionExtension.session(), sessionExtension.slowProfile());
   }
 
   /**
@@ -98,10 +96,10 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    * @jira_ticket JAVA-1322
    * @since 1.2.0
    */
-  @Test
-  @UseDataProvider("pagingOptions")
+  @ParameterizedTest
+  @MethodSource("pagingOptions")
   public void should_execute_synchronously(Options options) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     DriverExecutionProfile profile = options.asProfile(session);
     ContinuousResultSet result =
@@ -124,10 +122,10 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    * @jira_ticket JAVA-1322
    * @since 1.2.0
    */
-  @Test
-  @UseDataProvider("pagingOptions")
+  @ParameterizedTest
+  @MethodSource("pagingOptions")
   public void should_execute_prepared_statement_synchronously(Options options) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     DriverExecutionProfile profile = options.asProfile(session);
     ContinuousResultSet result =
         session.executeContinuously(prepared.bind(KEY).setExecutionProfile(profile));
@@ -149,10 +147,10 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    * @jira_ticket JAVA-1322
    * @since 1.2.0
    */
-  @Test
-  @UseDataProvider("pagingOptions")
+  @ParameterizedTest
+  @MethodSource("pagingOptions")
   public void should_execute_asynchronously(Options options) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     DriverExecutionProfile profile = options.asProfile(session);
     PageStatistics stats =
@@ -178,7 +176,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void simple_statement_paging_should_be_resilient_to_schema_change() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement simple = SimpleStatement.newInstance("select * from test_prepare");
     DriverExecutionProfile profile =
         session
@@ -200,10 +198,10 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
     // Make schema change to add b, its metadata should NOT be present in subsequent rows.
     CqlSession schemaChangeSession =
         SessionUtils.newSession(
-            ccmRule, session.getKeyspace().orElseThrow(IllegalStateException::new));
+            ccmExtension, session.getKeyspace().orElseThrow(IllegalStateException::new));
     SimpleStatement statement =
         SimpleStatement.newInstance("ALTER TABLE test_prepare add b int")
-            .setExecutionProfile(sessionRule.slowProfile());
+            .setExecutionProfile(sessionExtension.slowProfile());
     schemaChangeSession.execute(statement);
     schemaChangeSession.checkSchemaAgreement();
     while (it.hasNext()) {
@@ -241,7 +239,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void prepared_statement_paging_should_be_resilient_to_schema_change() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     // Create table and prepare select * query against it.
     session.execute(
         SimpleStatement.newInstance("CREATE TABLE test_prep (k text PRIMARY KEY, v int)")
@@ -271,7 +269,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
     // Make schema change to drop v, its metadata should be present, values will be null.
     CqlSession schemaChangeSession =
         SessionUtils.newSession(
-            ccmRule, session.getKeyspace().orElseThrow(IllegalStateException::new));
+            ccmExtension, session.getKeyspace().orElseThrow(IllegalStateException::new));
     schemaChangeSession.execute(
         SimpleStatement.newInstance("ALTER TABLE test_prep DROP v;")
             .setExecutionProfile(SessionUtils.slowProfile(schemaChangeSession)));
@@ -280,7 +278,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
       // dropped.
       Row row = it.next();
       assertThat(row.getString("k")).isNotNull();
-      if (ccmRule.isDistributionOf(
+      if (ccmExtension.isDistributionOf(
           BackendType.DSE, (dist, cass) -> dist.compareTo(Version.parse("6.0.0")) >= 0)) {
         // DSE 6 only, v should be null here since dropped.
         // Not reliable for 5.1 since we may have gotten page queued before schema changed.
@@ -313,7 +311,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_cancel_with_synchronous_paging() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // create options and throttle at a page per second so
     // cancel can go out before the next page is sent.
@@ -367,7 +365,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_cancel_with_asynchronous_paging() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // create options and throttle at a page per second so
     // cancel can go out before the next page is sent.
@@ -453,7 +451,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_cancel_future_when_cancelling_previous_result() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // create options and throttle at a page per second so
     // cancel can go out before the next page is sent.
@@ -525,7 +523,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_cancel_when_future_is_cancelled() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // create options and throttle at a page per second so
     // cancel can go out before the next page is sent.
@@ -590,7 +588,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_time_out_when_server_does_not_produce_pages_fast_enough() throws Exception {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // Throttle server at a page per second and set client timeout much lower so that the client
     // will experience a timeout.
@@ -633,7 +631,7 @@ public class ContinuousPagingIT extends ContinuousPagingITBase {
    */
   @Test
   public void should_resume_reading_when_client_catches_up() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement =
         SimpleStatement.newInstance("SELECT * from test_autoread where k=?", KEY);
     DriverExecutionProfile profile =

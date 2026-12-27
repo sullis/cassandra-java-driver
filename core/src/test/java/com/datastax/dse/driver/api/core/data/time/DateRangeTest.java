@@ -21,26 +21,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.internal.SerializationHelper;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.text.ParseException;
 import java.time.temporal.ChronoField;
 import java.util.function.Predicate;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DateRangeTest {
 
-  @Test
-  @UseDataProvider("rangeStrings")
+  @ParameterizedTest
+  @MethodSource("rangeStrings")
   public void should_parse_and_format(String source) throws Exception {
     DateRange parsed = DateRange.parse(source);
     assertThat(parsed.toString()).isEqualTo(source);
   }
 
-  @DataProvider
   public static Object[][] rangeStrings() {
     return new Object[][] {
       {"[2011-01 TO 2015]"},

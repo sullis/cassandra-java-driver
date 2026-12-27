@@ -32,15 +32,15 @@ import com.datastax.oss.protocol.internal.request.Query;
 import com.datastax.oss.protocol.internal.response.result.Void;
 import io.netty.util.concurrent.Future;
 import java.util.concurrent.CompletionStage;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 
 public class ChannelFactoryAvailableIdsTest extends ChannelFactoryTestBase {
 
   @Mock private ResponseCallback responseCallback;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() throws InterruptedException {
     super.setup();

@@ -20,7 +20,7 @@ package com.datastax.dse.driver.api.core.graph.predicates;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.tinkerpop.gremlin.process.traversal.P;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SearchTest {
 

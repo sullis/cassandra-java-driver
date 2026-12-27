@@ -37,17 +37,17 @@ import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.codec.registry.MutableCodecRegistry;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.type.codec.IntCodec;
 import com.datastax.oss.driver.internal.core.type.codec.UdtCodec;
 import com.datastax.oss.driver.internal.core.type.codec.extras.OptionalCodec;
 import com.google.common.collect.ImmutableMap;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.Nullable;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -56,60 +56,61 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.assertj.core.util.Maps;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class CodecRegistryIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  public String name;
 
-  @Rule public TestName name = new TestName();
-
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
     SchemaChangeSynchronizer.withLock(
         () -> {
           // table with simple primary key, single cell.
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test (k text primary key, v int)")
-                      .setExecutionProfile(SESSION_RULE.slowProfile())
+                      .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                       .build());
           // table with map value
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test2 (k0 text, k1 int, v map<int,text>, primary key (k0, k1))")
-                      .setExecutionProfile(SESSION_RULE.slowProfile())
+                      .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                       .build());
           // table with UDT
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   SimpleStatement.builder("CREATE TYPE IF NOT EXISTS coordinates (x int, y int)")
-                      .setExecutionProfile(SESSION_RULE.slowProfile())
+                      .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                       .build());
-          SESSION_RULE
+          SESSION_EXTENSION
               .session()
               .execute(
                   SimpleStatement.builder(
                           "CREATE TABLE IF NOT EXISTS test3 (k0 text, k1 int, v map<text,frozen<coordinates>>, primary key (k0, k1))")
-                      .setExecutionProfile(SESSION_RULE.slowProfile())
+                      .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                       .build());
         });
   }
@@ -156,17 +157,12 @@ public class CodecRegistryIT {
   @Test
   public void should_throw_exception_if_no_codec_registered_for_type_set() {
     PreparedStatement prepared =
-        SESSION_RULE.session().prepare("INSERT INTO test (k, v) values (?, ?)");
+        SESSION_EXTENSION.session().prepare("INSERT INTO test (k, v) values (?, ?)");
 
     // float value for int column should not work since no applicable codec.
     Throwable t =
         catchThrowable(
-            () ->
-                prepared
-                    .boundStatementBuilder()
-                    .setString(0, name.getMethodName())
-                    .setFloat(1, 3.14f)
-                    .build());
+            () -> prepared.boundStatementBuilder().setString(0, name).setFloat(1, 3.14f).build());
 
     assertThat(t).isInstanceOf(CodecNotFoundException.class);
   }
@@ -174,18 +170,18 @@ public class CodecRegistryIT {
   @Test
   public void should_throw_exception_if_no_codec_registered_for_type_get() {
     PreparedStatement prepared =
-        SESSION_RULE.session().prepare("INSERT INTO test (k, v) values (?, ?)");
+        SESSION_EXTENSION.session().prepare("INSERT INTO test (k, v) values (?, ?)");
 
     BoundStatement insert =
-        prepared.boundStatementBuilder().setString(0, name.getMethodName()).setInt(1, 2).build();
-    SESSION_RULE.session().execute(insert);
+        prepared.boundStatementBuilder().setString(0, name).setInt(1, 2).build();
+    SESSION_EXTENSION.session().execute(insert);
 
     ResultSet result =
-        SESSION_RULE
+        SESSION_EXTENSION
             .session()
             .execute(
                 SimpleStatement.builder("SELECT v from test where k = ?")
-                    .addPositionalValue(name.getMethodName())
+                    .addPositionalValue(name)
                     .build());
 
     List<Row> rows = result.all();
@@ -206,24 +202,20 @@ public class CodecRegistryIT {
         (CqlSession)
             SessionUtils.baseBuilder()
                 .addTypeCodecs(new FloatCIntCodec())
-                .addContactEndPoints(CCM_RULE.getContactPoints())
-                .withKeyspace(SESSION_RULE.keyspace())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                .withKeyspace(SESSION_EXTENSION.keyspace())
                 .build()) {
       PreparedStatement prepared = session.prepare("INSERT INTO test (k, v) values (?, ?)");
 
       // float value for int column should work.
       BoundStatement insert =
-          prepared
-              .boundStatementBuilder()
-              .setString(0, name.getMethodName())
-              .setFloat(1, 3.14f)
-              .build();
+          prepared.boundStatementBuilder().setString(0, name).setFloat(1, 3.14f).build();
       session.execute(insert);
 
       ResultSet result =
           session.execute(
               SimpleStatement.builder("SELECT v from test where k = ?")
-                  .addPositionalValue(name.getMethodName())
+                  .addPositionalValue(name)
                   .build());
 
       List<Row> rows = result.all();
@@ -240,7 +232,8 @@ public class CodecRegistryIT {
   @Test
   public void should_register_custom_codec_at_runtime() {
     // Still create a separate session because we don't want to interfere with other tests
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, SESSION_RULE.keyspace())) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, SESSION_EXTENSION.keyspace())) {
 
       MutableCodecRegistry registry =
           (MutableCodecRegistry) session.getContext().getCodecRegistry();
@@ -250,17 +243,13 @@ public class CodecRegistryIT {
 
       // float value for int column should work.
       BoundStatement insert =
-          prepared
-              .boundStatementBuilder()
-              .setString(0, name.getMethodName())
-              .setFloat(1, 3.14f)
-              .build();
+          prepared.boundStatementBuilder().setString(0, name).setFloat(1, 3.14f).build();
       session.execute(insert);
 
       ResultSet result =
           session.execute(
               SimpleStatement.builder("SELECT v from test where k = ?")
-                  .addPositionalValue(name.getMethodName())
+                  .addPositionalValue(name)
                   .build());
 
       List<Row> rows = result.all();
@@ -286,8 +275,8 @@ public class CodecRegistryIT {
         (CqlSession)
             SessionUtils.baseBuilder()
                 .addTypeCodecs(optionalMapCodec, mapWithOptionalValueCodec)
-                .addContactEndPoints(CCM_RULE.getContactPoints())
-                .withKeyspace(SESSION_RULE.keyspace())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                .withKeyspace(SESSION_EXTENSION.keyspace())
                 .build()) {
       PreparedStatement prepared =
           session.prepare("INSERT INTO test2 (k0, k1, v) values (?, ?, ?)");
@@ -298,7 +287,7 @@ public class CodecRegistryIT {
       BoundStatement insert =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, 0)
               .set(
                   2,
@@ -313,7 +302,7 @@ public class CodecRegistryIT {
       insert =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, 1)
               .set(2, absentMap, optionalMapCodec.getJavaType())
               .build();
@@ -327,7 +316,7 @@ public class CodecRegistryIT {
       insert =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, 2)
               .set(2, v2Map, mapWithOptionalValueCodec.getJavaType())
               .build();
@@ -336,7 +325,7 @@ public class CodecRegistryIT {
       ResultSet result =
           session.execute(
               SimpleStatement.builder("SELECT v from test2 where k0 = ?")
-                  .addPositionalValues(name.getMethodName())
+                  .addPositionalValues(name)
                   .build());
 
       List<Row> rows = result.all();
@@ -373,8 +362,8 @@ public class CodecRegistryIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.<CqlSession>baseBuilder()
-                .addContactEndPoints(CCM_RULE.getContactPoints())
-                .withKeyspace(SESSION_RULE.keyspace())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                .withKeyspace(SESSION_EXTENSION.keyspace())
                 .build()) {
 
       // Using prepared statements (CQL type is known)
@@ -384,7 +373,7 @@ public class CodecRegistryIT {
       BoundStatement insert =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, 0)
               .setMap(2, new HashMap<>(), Integer.class, String.class)
               .build();
@@ -393,15 +382,12 @@ public class CodecRegistryIT {
       // Using simple statements (CQL type is unknown)
       session.execute(
           SimpleStatement.newInstance(
-              "INSERT INTO test2 (k0, k1, v) values (?, ?, ?)",
-              name.getMethodName(),
-              1,
-              new HashMap<>()));
+              "INSERT INTO test2 (k0, k1, v) values (?, ?, ?)", name, 1, new HashMap<>()));
 
       ResultSet result =
           session.execute(
               SimpleStatement.builder("SELECT v from test2 where k0 = ?")
-                  .addPositionalValues(name.getMethodName())
+                  .addPositionalValues(name)
                   .build());
 
       List<Row> rows = result.all();
@@ -480,13 +466,14 @@ public class CodecRegistryIT {
         GenericType.mapOf(String.class, Coordinates.class);
 
     // Still create a separate session because we don't want to interfere with other tests
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, SESSION_RULE.keyspace())) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, SESSION_EXTENSION.keyspace())) {
 
       // register the mapping codec for UDT coordinates
       UserDefinedType coordinatesUdt =
           session
               .getMetadata()
-              .getKeyspace(SESSION_RULE.keyspace())
+              .getKeyspace(SESSION_EXTENSION.keyspace())
               .flatMap(ks -> ks.getUserDefinedType("coordinates"))
               .orElseThrow(IllegalStateException::new);
       MutableCodecRegistry codecRegistry =
@@ -510,7 +497,7 @@ public class CodecRegistryIT {
       BoundStatement insert =
           prepared
               .boundStatementBuilder()
-              .setString(0, name.getMethodName())
+              .setString(0, name)
               .setInt(1, 0)
               .set(
                   2,
@@ -523,13 +510,21 @@ public class CodecRegistryIT {
       ResultSet result =
           session.execute(
               SimpleStatement.builder("SELECT v from test3 where k0 = ? AND k1 = ?")
-                  .addPositionalValues(name.getMethodName(), 0)
+                  .addPositionalValues(name, 0)
                   .build());
       List<Row> rows = result.all();
       assertThat(rows).hasSize(1);
       Row row = rows.get(0);
       assertThat(row.get(0, coordinatesMapType)).isEqualTo(coordinatesMap);
       assertThat(row.getMap(0, String.class, Coordinates.class)).isEqualTo(coordinatesMap);
+    }
+  }
+
+  @BeforeEach
+  public void setup(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
     }
   }
 }

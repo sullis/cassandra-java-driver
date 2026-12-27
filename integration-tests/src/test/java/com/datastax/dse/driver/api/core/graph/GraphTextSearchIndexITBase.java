@@ -22,23 +22,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.dse.driver.api.core.graph.predicates.Search;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public abstract class GraphTextSearchIndexITBase {
 
   protected abstract boolean isGraphBinary();
 
   protected abstract GraphTraversalSource graphTraversalSource();
 
-  @DataProvider
   public static Object[][] indexTypes() {
     return new Object[][] {{"search"}
 
@@ -62,8 +57,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_prefix_search(String indexType) {
     // Only one user with full_name starting with Paul.
     GraphTraversal<Vertex, String> traversal =
@@ -82,8 +77,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_regex(String indexType) {
     // Only two people with names containing pattern for Paul.
     GraphTraversal<Vertex, String> traversal =
@@ -103,8 +98,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   @BackendRequirement(type = BackendType.DSE, minInclusive = "5.1.0")
   public void search_by_fuzzy(String indexType) {
     // Alias matches 'awrio' fuzzy
@@ -128,8 +123,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_token(String indexType) {
     // Description containing token 'cold'
     GraphTraversal<Vertex, String> traversal =
@@ -146,8 +141,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * <p>Finds all 'user' vertices having a 'description' containing the token prefix 'h'.
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_token_prefix(String indexType) {
     // Description containing a token starting with h
     GraphTraversal<Vertex, String> traversal =
@@ -165,8 +160,8 @@ public abstract class GraphTextSearchIndexITBase {
    * <p>Finds all 'user' vertices having a 'description' containing the token regex
    * '(nice|hospital)'.
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   public void search_by_token_regex(String indexType) {
     // Description containing nice or hospital
     GraphTraversal<Vertex, String> traversal =
@@ -186,8 +181,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   @BackendRequirement(type = BackendType.DSE, minInclusive = "5.1.0")
   public void search_by_token_fuzzy(String indexType) {
     // Description containing 'lives' fuzzy
@@ -211,8 +206,8 @@ public abstract class GraphTextSearchIndexITBase {
    *
    * @test_category dse:graph
    */
-  @UseDataProvider("indexTypes")
-  @Test
+  @MethodSource("indexTypes")
+  @ParameterizedTest
   @BackendRequirement(type = BackendType.DSE, minInclusive = "5.1.0")
   public void search_by_phrase(String indexType) {
     // Full name contains phrase "Paul Joe"

@@ -30,19 +30,18 @@ import com.datastax.oss.driver.api.core.cql.BatchStatementBuilder;
 import com.datastax.oss.driver.api.core.cql.DefaultBatchType;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import java.util.concurrent.CompletionStage;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DriverExecutionProfileCcmIT {
 
-  @ClassRule public static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension public static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
   @Test
   public void should_use_profile_page_size() {
@@ -52,7 +51,7 @@ public class DriverExecutionProfileCcmIT {
             .startProfile("smallpages")
             .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 10)
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
 
       CqlIdentifier keyspace = SessionUtils.uniqueKeyspaceId();
       DriverExecutionProfile slowProfile = SessionUtils.slowProfile(session);

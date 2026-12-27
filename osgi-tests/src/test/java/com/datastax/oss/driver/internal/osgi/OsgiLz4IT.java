@@ -17,41 +17,36 @@
  */
 package com.datastax.oss.driver.internal.osgi;
 
-import com.datastax.oss.driver.api.osgi.service.MailboxService;
 import com.datastax.oss.driver.internal.osgi.checks.DefaultServiceChecks;
 import com.datastax.oss.driver.internal.osgi.support.BundleOptions;
-import com.datastax.oss.driver.internal.osgi.support.CcmExamReactorFactory;
-import com.datastax.oss.driver.internal.osgi.support.CcmPaxExam;
-import javax.inject.Inject;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.ops4j.pax.exam.Configuration;
-import org.ops4j.pax.exam.CoreOptions;
-import org.ops4j.pax.exam.Option;
-import org.ops4j.pax.exam.spi.reactors.ExamReactorStrategy;
+import com.datastax.oss.driver.internal.osgi.support.OsgiCcmExtension;
+import com.datastax.oss.driver.internal.osgi.support.OsgiContainerExtension;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@RunWith(CcmPaxExam.class)
-@ExamReactorStrategy(CcmExamReactorFactory.class)
 public class OsgiLz4IT {
 
-  @Inject MailboxService service;
+  @RegisterExtension
+  @Order(1)
+  static final OsgiCcmExtension CCM_EXTENSION = OsgiCcmExtension.getInstance();
 
-  @Configuration
-  public Option[] config() {
-    return CoreOptions.options(
-        BundleOptions.applicationBundle(),
-        BundleOptions.driverCoreBundle(),
-        BundleOptions.driverQueryBuilderBundle(),
-        BundleOptions.driverMapperRuntimeBundle(),
-        BundleOptions.commonBundles(),
-        BundleOptions.nettyBundles(),
-        BundleOptions.jacksonBundles(),
-        BundleOptions.lz4Bundle(),
-        BundleOptions.testBundles());
-  }
+  @RegisterExtension
+  @Order(2)
+  static final OsgiContainerExtension OSGI =
+      OsgiContainerExtension.withOptions(
+          BundleOptions.applicationBundle(),
+          BundleOptions.driverCoreBundle(),
+          BundleOptions.driverQueryBuilderBundle(),
+          BundleOptions.driverMapperRuntimeBundle(),
+          BundleOptions.commonBundles(),
+          BundleOptions.nettyBundles(),
+          BundleOptions.jacksonBundles(),
+          BundleOptions.lz4Bundle(),
+          BundleOptions.testBundles());
 
   @Test
   public void test_lz4_compression() throws Exception {
-    DefaultServiceChecks.checkService(service);
+    OSGI.runCheck(DefaultServiceChecks::checkService);
   }
 }

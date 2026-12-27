@@ -21,7 +21,7 @@ import static com.datastax.dse.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.dse.driver.api.querybuilder.DseSchemaBuilder.createDseKeyspace;
 
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CreateDseKeyspaceTest {
 

@@ -25,44 +25,43 @@ import com.datastax.dse.driver.internal.core.graph.GraphProtocol;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import io.reactivex.Flowable;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "6.8.0",
     description = "Graph paging requires DSE 6.8+")
-@RunWith(DataProviderRunner.class)
 public class DefaultReactiveGraphResultSetIT {
 
-  private static CustomCcmRule ccmRule = CustomCcmRule.builder().withDseWorkloads("graph").build();
+  @RegisterExtension
+  @Order(1)
+  private static CustomCcmExtension ccmExtension =
+      CustomCcmExtension.builder().withDseWorkloads("graph").build();
 
-  private static SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withCreateGraph()
           .withCoreEngine()
           .withGraphProtocol(GraphProtocol.GRAPH_BINARY_1_0.toInternalCode())
           .build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             ScriptGraphStatement.newInstance(
@@ -71,26 +70,24 @@ public class DefaultReactiveGraphResultSetIT {
                         + ".clusterBy('cc', Int)"
                         + ".property('name', Text)"
                         + ".create();")
-                .setGraphName(sessionRule.getGraphName()));
+                .setGraphName(sessionExtension.getGraphName()));
     for (int i = 1; i <= 1000; i++) {
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               ScriptGraphStatement.newInstance(
                       String.format(
                           "g.addV('person').property('pk',0).property('cc',%d).property('name', '%s');",
                           i, "user" + i))
-                  .setGraphName(sessionRule.getGraphName()));
+                  .setGraphName(sessionExtension.getGraphName()));
     }
   }
 
-  @Test
-  @DataProvider(
-      value = {"1", "10", "100", "999", "1000", "1001", "2000"},
-      format = "%m [page size %p[0]]")
+  @ParameterizedTest(name = "{displayName} [page size {0}]")
+  @CsvSource({"1", "10", "100", "999", "1000", "1001", "2000"})
   public void should_retrieve_all_rows(int pageSize) {
     DriverExecutionProfile profile =
-        sessionRule
+        sessionExtension
             .session()
             .getContext()
             .getConfig()
@@ -98,7 +95,7 @@ public class DefaultReactiveGraphResultSetIT {
             .withInt(DseDriverOption.GRAPH_CONTINUOUS_PAGING_PAGE_SIZE, pageSize);
     ScriptGraphStatement statement =
         ScriptGraphStatement.builder("g.V()").setExecutionProfile(profile).build();
-    ReactiveGraphResultSet rs = sessionRule.session().executeReactive(statement);
+    ReactiveGraphResultSet rs = sessionExtension.session().executeReactive(statement);
     List<ReactiveGraphNode> results = Flowable.fromPublisher(rs).toList().blockingGet();
     assertThat(results.size()).isEqualTo(1000);
     Set<ExecutionInfo> expectedExecInfos = new LinkedHashSet<>();

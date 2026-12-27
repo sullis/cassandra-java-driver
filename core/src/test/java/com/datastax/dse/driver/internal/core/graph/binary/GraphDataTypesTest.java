@@ -56,9 +56,6 @@ import com.datastax.oss.driver.internal.core.type.codec.registry.DefaultCodecReg
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -75,13 +72,13 @@ import org.apache.tinkerpop.gremlin.structure.io.Buffer;
 import org.apache.tinkerpop.gremlin.structure.io.binary.GraphBinaryReader;
 import org.apache.tinkerpop.gremlin.structure.io.binary.GraphBinaryWriter;
 import org.apache.tinkerpop.gremlin.structure.io.binary.TypeSerializerRegistry;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class GraphDataTypesTest {
 
   private GraphBinaryModule graphBinaryModule;
@@ -130,7 +127,7 @@ public class GraphDataTypesTest {
         },
       };
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
     when(context.getCodecRegistry()).thenReturn(CODEC_REGISTRY);
@@ -141,19 +138,16 @@ public class GraphDataTypesTest {
         new GraphBinaryModule(new GraphBinaryReader(registry), new GraphBinaryWriter(registry));
   }
 
-  @DataProvider
   public static Object[][] graphsonOneDataProvider() {
 
     return graphsonOneDataTypes;
   }
 
-  @DataProvider
   public static Object[][] graphsonTwoDataProvider() {
 
     return TestDataProviders.concat(graphsonOneDataTypes, graphsonTwoDataTypes);
   }
 
-  @DataProvider
   public static Object[][] binaryDataProvider() throws UnknownHostException {
 
     Object[][] binaryDataTypes =
@@ -206,20 +200,20 @@ public class GraphDataTypesTest {
     return TestDataProviders.concat(graphsonTwoDataProvider(), binaryDataTypes);
   }
 
-  @Test
-  @UseDataProvider("binaryDataProvider")
+  @ParameterizedTest
+  @MethodSource("binaryDataProvider")
   public void dataTypesTest(Object value) throws IOException {
     verifySerDeBinary(value);
   }
 
-  @Test
-  @UseDataProvider("graphsonOneDataProvider")
+  @ParameterizedTest
+  @MethodSource("graphsonOneDataProvider")
   public void dataTypesTestGraphsonOne(Object value) throws IOException {
     verifySerDeGraphson(value, GraphProtocol.GRAPHSON_1_0);
   }
 
-  @Test
-  @UseDataProvider("graphsonTwoDataProvider")
+  @ParameterizedTest
+  @MethodSource("graphsonTwoDataProvider")
   public void dataTypesTestGraphsonTwo(Object value) throws IOException {
     verifySerDeGraphson(value, GraphProtocol.GRAPHSON_2_0);
   }

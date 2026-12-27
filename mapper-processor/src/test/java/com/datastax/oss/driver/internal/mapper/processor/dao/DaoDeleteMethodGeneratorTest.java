@@ -29,28 +29,24 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.TypeSpec;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoDeleteMethodGeneratorTest extends DaoMethodGeneratorTest {
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(
       String expectedError, MethodSpec method, TypeSpec entitySpec) {
     super.should_fail_with_expected_error(expectedError, method, entitySpec);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     return new Object[][] {
       {

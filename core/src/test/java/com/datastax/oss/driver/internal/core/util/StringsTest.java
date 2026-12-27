@@ -19,18 +19,14 @@ package com.datastax.oss.driver.internal.core.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.datastax.oss.driver.TestDataProviders;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class StringsTest {
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_report_cql_keyword(Locale locale) {
     Locale def = Locale.getDefault();
     try {

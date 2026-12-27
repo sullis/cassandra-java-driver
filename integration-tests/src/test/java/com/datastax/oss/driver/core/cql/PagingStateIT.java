@@ -29,41 +29,41 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.type.codec.CodecNotFoundException;
 import com.datastax.oss.driver.api.core.type.codec.MappingCodec;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.type.codec.IntCodec;
 import edu.umd.cs.findbugs.annotations.Nullable;
 import java.util.function.UnaryOperator;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PagingStateIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule public static TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void setupSchema() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          session.execute(
-              SimpleStatement.builder(
-                      "CREATE TABLE IF NOT EXISTS foo (k int, cc int, v int, PRIMARY KEY(k, cc))")
-                  .setExecutionProfile(SESSION_RULE.slowProfile())
-                  .build());
-        });
+        () ->
+            session.execute(
+                SimpleStatement.builder(
+                        "CREATE TABLE IF NOT EXISTS foo (k int, cc int, v int, PRIMARY KEY(k, cc))")
+                    .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+                    .build()));
     for (int i = 0; i < 20; i++) {
       session.execute(
           SimpleStatement.newInstance("INSERT INTO foo (k, cc, v) VALUES (1, ?, ?)", i, i));
@@ -86,7 +86,7 @@ public class PagingStateIT {
   }
 
   private void should_extract_and_reuse(UnaryOperator<PagingState> transformation) {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     BoundStatement boundStatement =
         session
@@ -112,8 +112,8 @@ public class PagingStateIT {
         (CqlSession)
             SessionUtils.baseBuilder()
                 .addTypeCodecs(new IntWrapperCodec())
-                .addContactEndPoints(CCM_RULE.getContactPoints())
-                .withKeyspace(SESSION_RULE.keyspace())
+                .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                .withKeyspace(SESSION_EXTENSION.keyspace())
                 .build()) {
 
       SimpleStatement statement =
@@ -153,7 +153,7 @@ public class PagingStateIT {
   }
 
   private void should_fail(String query1, int value1, String query2, int value2) {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     BoundStatement boundStatement1 =
         session.prepare(SimpleStatement.newInstance(query1).setPageSize(15)).bind(value1);

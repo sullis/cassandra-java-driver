@@ -31,9 +31,9 @@ import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.Assume;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -41,7 +41,7 @@ import org.junit.Test;
     description = "Required for DseAuthenticator")
 public class DseGssApiAuthProviderIT {
 
-  @ClassRule public static EmbeddedAdsRule ads = new EmbeddedAdsRule();
+  @RegisterExtension public static EmbeddedAdsExtension ads = new EmbeddedAdsExtension();
 
   /**
    * Ensures that a Session can be established to a DSE server secured with Kerberos and that simple
@@ -64,7 +64,7 @@ public class DseGssApiAuthProviderIT {
   public void should_authenticate_using_kerberos_with_ticket() throws Exception {
     String osName = System.getProperty("os.name", "").toLowerCase();
     boolean isUnix = osName.contains("mac") || osName.contains("darwin") || osName.contains("nux");
-    Assume.assumeTrue(isUnix);
+    Assumptions.assumeTrue(isUnix);
     acquireTicket(ads.getUserPrincipal(), ads.getUserKeytab(), ads.getAdsServer());
     try (CqlSession session = ads.newTicketSession()) {
       ResultSet set = session.execute("select * from system.local");

@@ -38,17 +38,17 @@ import com.datastax.oss.driver.api.core.specex.SpeculativeExecutionPolicy;
 import com.datastax.oss.driver.internal.core.util.concurrent.CapturingTimer.CapturedTimeout;
 import com.datastax.oss.protocol.internal.ProtocolConstants;
 import com.datastax.oss.protocol.internal.response.Error;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import org.junit.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandlerTestBase {
 
-  @Test
-  @UseDataProvider("nonIdempotentConfig")
+  @ParameterizedTest
+  @MethodSource("nonIdempotentConfig")
   public void should_not_schedule_speculative_executions_if_not_idempotent(
       boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -71,8 +71,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_schedule_speculative_executions(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -133,8 +133,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_not_start_execution_if_result_complete(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -192,8 +192,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_fail_if_no_nodes(boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
         RequestHandlerTestHarness.builder().withDefaultIdempotence(defaultIdempotence);
@@ -218,8 +218,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_fail_if_no_more_nodes_and_initial_execution_is_last(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -273,8 +273,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_fail_if_no_more_nodes_and_speculative_execution_is_last(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -328,8 +328,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_retry_in_speculative_executions(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -377,8 +377,8 @@ public class CqlRequestHandlerSpeculativeExecutionTest extends CqlRequestHandler
     }
   }
 
-  @Test
-  @UseDataProvider("idempotentConfig")
+  @ParameterizedTest
+  @MethodSource("idempotentConfig")
   public void should_stop_retrying_other_executions_if_result_complete(
       boolean defaultIdempotence, Statement<?> statement) throws Exception {
     RequestHandlerTestHarness.Builder harnessBuilder =

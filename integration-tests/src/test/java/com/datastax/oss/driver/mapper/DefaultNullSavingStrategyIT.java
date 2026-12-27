@@ -37,51 +37,52 @@ import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.annotations.SetEntity;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Covers null saving strategy interaction between DAO method annotations and {@link
  * DefaultNullSavingStrategy} annotation.
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "2.2",
     description = "support for unset values")
 public class DefaultNullSavingStrategyIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static TestMapper mapper;
   private static PreparedStatement prepared;
 
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     session.execute(
         SimpleStatement.builder("CREATE TABLE foo(k int PRIMARY KEY, v int)")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     mapper = new DefaultNullSavingStrategyIT_TestMapperBuilder(session).build();
-    prepared = SESSION_RULE.session().prepare("INSERT INTO foo (k, v) values (:k, :v)");
+    prepared = SESSION_EXTENSION.session().prepare("INSERT INTO foo (k, v) values (:k, :v)");
   }
 
   @Test
@@ -150,17 +151,17 @@ public class DefaultNullSavingStrategyIT {
     Foo foo = new Foo(1, null);
     BoundStatementBuilder builder = prepared.boundStatementBuilder();
     daoMethod.accept(builder, foo);
-    SESSION_RULE.session().execute(builder.build());
+    SESSION_EXTENSION.session().execute(builder.build());
     validateData(expectedStrategy);
   }
 
   private void reset() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute("INSERT INTO foo (k, v) VALUES (1, 1)");
   }
 
   private void validateData(NullSavingStrategy expectedStrategy) {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     Row row = session.execute("SELECT v FROM foo WHERE k = 1").one();
     switch (expectedStrategy) {
       case DO_NOT_SET:

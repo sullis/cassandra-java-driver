@@ -21,29 +21,29 @@ import com.datastax.dse.driver.api.core.config.DseDriverOption;
 import com.datastax.dse.driver.internal.core.auth.DseGssApiAuthProvider;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
-import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirementRule;
+import com.datastax.oss.driver.api.testinfra.ExternalResourceExtension;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
+import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirementExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
-import org.junit.AssumptionViolatedException;
-import org.junit.rules.ExternalResource;
-import org.junit.runner.Description;
-import org.junit.runners.model.Statement;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
+import org.junit.jupiter.api.extension.ExecutionCondition;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A testing rule that wraps the EmbeddedAds server, and ccmRule into one rule This is needed
- * because ccm needs to be aware of the kerberos server settings prior to it's initialization.
+ * A test extension that wraps the EmbeddedAds server and a CCM cluster into one extension. This is
+ * needed because CCM needs to be aware of the Kerberos server settings prior to its initialization.
  */
-public class EmbeddedAdsRule extends ExternalResource {
+public class EmbeddedAdsExtension extends ExternalResourceExtension implements ExecutionCondition {
 
-  private static final Logger LOG = LoggerFactory.getLogger(EmbeddedAdsRule.class);
+  private static final Logger LOG = LoggerFactory.getLogger(EmbeddedAdsExtension.class);
 
-  public CustomCcmRule ccm;
+  public CustomCcmExtension ccm;
   // Realm for the KDC.
   private final String realm = "DATASTAX.COM";
   private final String address = "127.0.0.1";
@@ -73,11 +73,11 @@ public class EmbeddedAdsRule extends ExternalResource {
 
   private boolean alternate = false;
 
-  public EmbeddedAdsRule(boolean alternate) {
+  public EmbeddedAdsExtension(boolean alternate) {
     this.alternate = alternate;
   }
 
-  public EmbeddedAdsRule() {
+  public EmbeddedAdsExtension() {
     this(false);
   }
 
@@ -109,7 +109,7 @@ public class EmbeddedAdsRule extends ExternalResource {
 
       if (alternate) {
         ccm =
-            CustomCcmRule.builder()
+            CustomCcmExtension.builder()
                 .withCassandraConfiguration(
                     "authorizer", "com.datastax.bdp.cassandra.auth.DseAuthorizer")
                 .withCassandraConfiguration(
@@ -127,7 +127,7 @@ public class EmbeddedAdsRule extends ExternalResource {
                 .build();
       } else {
         ccm =
-            CustomCcmRule.builder()
+            CustomCcmExtension.builder()
                 .withCassandraConfiguration(
                     "authorizer", "com.datastax.bdp.cassandra.auth.DseAuthorizer")
                 .withCassandraConfiguration(
@@ -152,19 +152,8 @@ public class EmbeddedAdsRule extends ExternalResource {
   }
 
   @Override
-  public Statement apply(Statement base, Description description) {
-    if (BackendRequirementRule.meetsDescriptionRequirements(description)) {
-      return super.apply(base, description);
-    } else {
-      // requirements not met, throw reasoning assumption to skip test
-      return new Statement() {
-        @Override
-        public void evaluate() {
-          throw new AssumptionViolatedException(
-              BackendRequirementRule.buildReasonString(description));
-        }
-      };
-    }
+  public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+    return BackendRequirementExtension.evaluate(context);
   }
 
   @Override
@@ -235,7 +224,7 @@ public class EmbeddedAdsRule extends ExternalResource {
             .build());
   }
 
-  public CustomCcmRule getCcm() {
+  public CustomCcmExtension getCcm() {
     return ccm;
   }
 

@@ -28,28 +28,24 @@ import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "5.0",
     description = "Required for DseAuthenticator")
-@RunWith(DataProviderRunner.class)
 public class DseGssApiAuthProviderAlternateIT {
-  @ClassRule public static EmbeddedAdsRule ads = new EmbeddedAdsRule(true);
+  @RegisterExtension public static EmbeddedAdsExtension ads = new EmbeddedAdsExtension(true);
 
-  @DataProvider
   public static Object[][] saslSystemProperties() {
     return new Object[][] {{"dse.sasl.service"}, {"dse.sasl.protocol"}};
   }
 
-  @Test
-  @UseDataProvider("saslSystemProperties")
+  @ParameterizedTest
+  @MethodSource("saslSystemProperties")
   public void
       should_authenticate_using_kerberos_with_keytab_and_alternate_service_principal_using_system_property(
           String saslSystemProperty) {

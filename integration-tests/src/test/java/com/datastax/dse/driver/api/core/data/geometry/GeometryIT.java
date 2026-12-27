@@ -36,8 +36,7 @@ import com.datastax.oss.driver.api.core.type.UserDefinedType;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.Sets;
 import java.util.List;
@@ -45,36 +44,38 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.util.Preconditions;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
-@Category({ParallelizableTests.class})
+@Tag("ParallelizableTests")
 public abstract class GeometryIT<T extends Geometry> {
 
   private final Class<T> genericType;
   private final T baseSample;
   private final List<T> sampleData;
-  private final SessionRule<CqlSession> sessionRule;
+  private final SessionExtension<CqlSession> sessionExtension;
 
   @SuppressWarnings("unchecked")
-  GeometryIT(List<T> sampleData, Class<T> genericType, SessionRule<CqlSession> sessionRule) {
+  GeometryIT(
+      List<T> sampleData, Class<T> genericType, SessionExtension<CqlSession> sessionExtension) {
     Preconditions.checkArgument(
         sampleData.size() >= 3, "Must be at least 3 samples, was given " + sampleData.size());
     this.baseSample = sampleData.get(0);
     this.genericType = genericType;
     this.sampleData = sampleData;
-    this.sessionRule = sessionRule;
+    this.sessionExtension = sessionExtension;
   }
 
-  static void onTestContextInitialized(String cqlTypeName, SessionRule<CqlSession> sessionRule) {
-    sessionRule
+  static void onTestContextInitialized(
+      String cqlTypeName, SessionExtension<CqlSession> sessionExtension) {
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder(String.format("CREATE TYPE udt1 (g '%s')", cqlTypeName))
-                .setExecutionProfile(sessionRule.slowProfile())
+                .setExecutionProfile(sessionExtension.slowProfile())
                 .build());
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder(
@@ -88,29 +89,29 @@ public abstract class GeometryIT<T extends Geometry> {
                         cqlTypeName,
                         cqlTypeName,
                         cqlTypeName))
-                .setExecutionProfile(sessionRule.slowProfile())
+                .setExecutionProfile(sessionExtension.slowProfile())
                 .build());
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder(
                     String.format("CREATE TABLE tblpk (k '%s' primary key, v int)", cqlTypeName))
-                .setExecutionProfile(sessionRule.slowProfile())
+                .setExecutionProfile(sessionExtension.slowProfile())
                 .build());
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder(
                     String.format(
                         "CREATE TABLE tblclustering (k0 int, k1 '%s', v int, primary key (k0, k1))",
                         cqlTypeName))
-                .setExecutionProfile(sessionRule.slowProfile())
+                .setExecutionProfile(sessionExtension.slowProfile())
                 .build());
   }
 
   private <V> void validate(UUID key, String columnName, V expected, GenericType<V> type) {
     ResultSet result =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder(
@@ -138,11 +139,11 @@ public abstract class GeometryIT<T extends Geometry> {
       String val = null;
       if (expected != null) {
         TypeCodec<T> codec =
-            sessionRule.session().getContext().getCodecRegistry().codecFor(expected);
+            sessionExtension.session().getContext().getCodecRegistry().codecFor(expected);
         val = codec.format(expected);
       }
       UUID key = Uuids.random();
-      sessionRule
+      sessionExtension
           .session()
           .execute(String.format("INSERT INTO tbl (k, g) VALUES (%s, %s)", key, val));
       validate(key, expected);
@@ -158,7 +159,7 @@ public abstract class GeometryIT<T extends Geometry> {
   public void should_insert_using_simple_statement_with_parameters() {
     for (T expected : sampleData) {
       UUID key = Uuids.random();
-      sessionRule
+      sessionExtension
           .session()
           .execute(
               SimpleStatement.builder("INSERT INTO tbl (k, g) VALUES (?, ?)")
@@ -177,10 +178,10 @@ public abstract class GeometryIT<T extends Geometry> {
     for (T expected : sampleData) {
       UUID key = Uuids.random();
       PreparedStatement prepared =
-          sessionRule.session().prepare("INSERT INTO tbl (k, g) values (?, ?)");
+          sessionExtension.session().prepare("INSERT INTO tbl (k, g) values (?, ?)");
       BoundStatement bs =
           prepared.boundStatementBuilder().setUuid(0, key).set(1, expected, genericType).build();
-      sessionRule.session().execute(bs);
+      sessionExtension.session().execute(bs);
       validate(key, expected);
     }
   }
@@ -192,7 +193,7 @@ public abstract class GeometryIT<T extends Geometry> {
   public void should_insert_as_list() {
     UUID key = Uuids.random();
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, l) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, l) values (?, ?)");
 
     BoundStatement bs =
         prepared
@@ -200,7 +201,7 @@ public abstract class GeometryIT<T extends Geometry> {
             .setUuid(0, key)
             .setList(1, sampleData, genericType)
             .build();
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
     validate(key, "l", sampleData, GenericType.listOf(genericType));
   }
   /**
@@ -213,11 +214,11 @@ public abstract class GeometryIT<T extends Geometry> {
     Set<T> asSet = Sets.newHashSet(sampleData);
 
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, s) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, s) values (?, ?)");
     BoundStatement bs =
         prepared.boundStatementBuilder().setUuid(0, key).setSet(1, asSet, genericType).build();
 
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
     validate(key, "s", asSet, GenericType.setOf(genericType));
   }
 
@@ -236,14 +237,14 @@ public abstract class GeometryIT<T extends Geometry> {
     Map<T, Integer> asMapKeys = builder.build();
 
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, m0) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, m0) values (?, ?)");
     BoundStatement bs =
         prepared
             .boundStatementBuilder()
             .setUuid(0, key)
             .setMap(1, asMapKeys, genericType, Integer.class)
             .build();
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
     validate(key, "m0", asMapKeys, GenericType.mapOf(genericType, Integer.class));
   }
 
@@ -261,14 +262,14 @@ public abstract class GeometryIT<T extends Geometry> {
     }
     Map<Integer, T> asMapValues = builder.build();
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, m1) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, m1) values (?, ?)");
     BoundStatement bs =
         prepared
             .boundStatementBuilder()
             .setUuid(0, key)
             .setMap(1, asMapValues, Integer.class, genericType)
             .build();
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
     validate(key, "m1", asMapValues, GenericType.mapOf(Integer.class, genericType));
   }
 
@@ -277,12 +278,12 @@ public abstract class GeometryIT<T extends Geometry> {
    * correctly by retrieving it and ensuring it matches.
    */
   @Test
-  @Ignore
+  @Disabled
   public void should_insert_as_tuple() {
     UUID key = Uuids.random();
 
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, t) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, t) values (?, ?)");
     TupleType tupleType = (TupleType) prepared.getVariableDefinitions().get(1).getType();
     TupleValue tuple = tupleType.newValue();
     tuple = tuple.set(0, sampleData.get(0), genericType);
@@ -290,9 +291,9 @@ public abstract class GeometryIT<T extends Geometry> {
     tuple = tuple.set(2, sampleData.get(2), genericType);
     BoundStatement bs =
         prepared.boundStatementBuilder().setUuid(0, key).setTupleValue(1, tuple).build();
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
     ResultSet rs =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder("SELECT k,t FROM tbl where k=?")
@@ -308,14 +309,14 @@ public abstract class GeometryIT<T extends Geometry> {
    * is stored correctly by retrieving it and ensuring it matches.
    */
   @Test
-  @Ignore
+  @Disabled
   public void should_insert_as_field_in_udt() {
     UUID key = Uuids.random();
     UserDefinedType udtType =
-        sessionRule
+        sessionExtension
             .session()
             .getMetadata()
-            .getKeyspace(sessionRule.session().getKeyspace().orElseThrow(AssertionError::new))
+            .getKeyspace(sessionExtension.session().getKeyspace().orElseThrow(AssertionError::new))
             .flatMap(ks -> ks.getUserDefinedType(CqlIdentifier.fromInternal("udt1")))
             .orElseThrow(AssertionError::new);
     assertThat(udtType).isNotNull();
@@ -323,13 +324,13 @@ public abstract class GeometryIT<T extends Geometry> {
     value = value.set("g", sampleData.get(0), genericType);
 
     PreparedStatement prepared =
-        sessionRule.session().prepare("INSERT INTO tbl (k, u) values (?, ?)");
+        sessionExtension.session().prepare("INSERT INTO tbl (k, u) values (?, ?)");
     BoundStatement bs =
         prepared.boundStatementBuilder().setUuid(0, key).setUdtValue(1, value).build();
-    sessionRule.session().execute(bs);
+    sessionExtension.session().execute(bs);
 
     ResultSet rs =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder("SELECT k,u FROM tbl where k=?")
@@ -347,13 +348,13 @@ public abstract class GeometryIT<T extends Geometry> {
    */
   @Test
   public void should_accept_as_partition_key() {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder("INSERT INTO tblpk (k, v) VALUES (?,?)")
                 .addPositionalValues(baseSample, 1)
                 .build());
-    ResultSet results = sessionRule.session().execute("SELECT k,v FROM tblpk");
+    ResultSet results = sessionExtension.session().execute("SELECT k,v FROM tblpk");
     Row row = results.one();
     T key = row.get("k", genericType);
     assertThat(key).isEqualTo(baseSample);
@@ -368,7 +369,7 @@ public abstract class GeometryIT<T extends Geometry> {
   @Test
   public void should_accept_as_clustering_key() {
     PreparedStatement insert =
-        sessionRule.session().prepare("INSERT INTO tblclustering (k0, k1, v) values (?,?,?)");
+        sessionExtension.session().prepare("INSERT INTO tblclustering (k0, k1, v) values (?,?,?)");
     BatchStatementBuilder batchbuilder = BatchStatement.builder(DefaultBatchType.UNLOGGED);
 
     int count = 0;
@@ -382,10 +383,10 @@ public abstract class GeometryIT<T extends Geometry> {
               .build();
       batchbuilder.addStatement(bound);
     }
-    sessionRule.session().execute(batchbuilder.build());
+    sessionExtension.session().execute(batchbuilder.build());
 
     ResultSet result =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder("SELECT * from tblclustering where k0=?")

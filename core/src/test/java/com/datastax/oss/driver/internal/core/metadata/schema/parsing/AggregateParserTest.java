@@ -30,8 +30,8 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.util.Collections;
 import java.util.Optional;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class AggregateParserTest extends SchemaParserTestBase {
 
@@ -57,7 +57,7 @@ public class AggregateParserTest extends SchemaParserTestBase {
           "text",
           "0");
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

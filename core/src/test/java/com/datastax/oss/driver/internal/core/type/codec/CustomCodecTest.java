@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.type.DataTypes;
@@ -26,7 +27,7 @@ import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CustomCodecTest extends CodecTestBase<ByteBuffer> {
   private static final ByteBuffer BUFFER = Bytes.fromHexString("0xcafebabe");
@@ -83,9 +84,9 @@ public class CustomCodecTest extends CodecTestBase<ByteBuffer> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a blob");
+    assertThatThrownBy(() -> parse("not a blob")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

@@ -33,18 +33,15 @@ import com.datastax.oss.driver.api.core.metrics.NodeMetric;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metrics.AbstractMetricUpdater;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.smallrye.metrics.MetricsRegistryImpl;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Set;
 import org.eclipse.microprofile.metrics.Gauge;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class MicroProfileNodeMetricsUpdaterTest {
 
   @Test
@@ -99,8 +96,8 @@ public class MicroProfileNodeMetricsUpdaterTest {
                 AbstractMetricUpdater.MIN_EXPIRE_AFTER));
   }
 
-  @Test
-  @UseDataProvider(value = "acceptableEvictionTimes")
+  @ParameterizedTest
+  @MethodSource("acceptableEvictionTimes")
   public void should_not_log_warning_when_provided_eviction_time_setting_is_acceptable(
       Duration expireAfter) {
     // given
@@ -144,7 +141,6 @@ public class MicroProfileNodeMetricsUpdaterTest {
     verify(logger.appender, timeout(500).times(0)).doAppend(logger.loggingEventCaptor.capture());
   }
 
-  @DataProvider
   public static Object[][] acceptableEvictionTimes() {
     return new Object[][] {
       {AbstractMetricUpdater.MIN_EXPIRE_AFTER},

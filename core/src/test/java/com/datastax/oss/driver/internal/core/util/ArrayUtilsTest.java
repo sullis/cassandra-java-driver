@@ -18,12 +18,13 @@
 package com.datastax.oss.driver.internal.core.util;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Random;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ArrayUtilsTest {
 
@@ -103,9 +104,10 @@ public class ArrayUtilsTest {
     assertThat(array[4]).isEqualTo("e");
   }
 
-  @Test(expected = ArrayIndexOutOfBoundsException.class)
+  @Test
   public void should_fail_to_shuffle_head_when_count_is_too_high() {
-    ArrayUtils.shuffleHead(new String[] {"a", "b", "c"}, 5);
+    assertThatThrownBy(() -> ArrayUtils.shuffleHead(new String[] {"a", "b", "c"}, 5))
+        .isInstanceOf(ArrayIndexOutOfBoundsException.class);
   }
 
   @Test

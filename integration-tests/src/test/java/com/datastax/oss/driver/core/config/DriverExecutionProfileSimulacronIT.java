@@ -22,7 +22,7 @@ import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.serverError;
 import static com.datastax.oss.simulacron.common.stubbing.PrimeDsl.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -32,34 +32,33 @@ import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.servererrors.ServerError;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.cluster.QueryLog;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DriverExecutionProfileSimulacronIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
-  @Before
+  @BeforeEach
   public void clearPrimes() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   @Test
   public void should_fail_if_config_profile_specified_doesnt_exist() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       SimpleStatement statement =
           SimpleStatement.builder("select * from system.local")
               .setExecutionProfileName("IDONTEXIST")
@@ -81,10 +80,10 @@ public class DriverExecutionProfileSimulacronIT {
             .startProfile("olap")
             .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(10))
             .build();
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION, loader)) {
       String query = "mockquery";
       // configure query with delay of 4 seconds.
-      SIMULACRON_RULE.cluster().prime(when(query).then(noRows()).delay(4, TimeUnit.SECONDS));
+      SIMULACRON_EXTENSION.cluster().prime(when(query).then(noRows()).delay(4, TimeUnit.SECONDS));
 
       // Execute query without profile, should timeout with default session timeout (2s).
       try {
@@ -106,10 +105,10 @@ public class DriverExecutionProfileSimulacronIT {
             .startProfile("idem")
             .withBoolean(DefaultDriverOption.REQUEST_DEFAULT_IDEMPOTENCE, true)
             .build();
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION, loader)) {
       String query = "mockquery";
       // configure query with server error which should invoke onRequestError in retry policy.
-      SIMULACRON_RULE.cluster().prime(when(query).then(serverError("fail")));
+      SIMULACRON_EXTENSION.cluster().prime(when(query).then(serverError("fail")));
 
       // Execute query without profile, should fail because couldn't be retried.
       try {
@@ -138,14 +137,14 @@ public class DriverExecutionProfileSimulacronIT {
             .withString(DefaultDriverOption.REQUEST_CONSISTENCY, "LOCAL_QUORUM")
             .withString(DefaultDriverOption.REQUEST_SERIAL_CONSISTENCY, "LOCAL_SERIAL")
             .build();
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION, loader)) {
       String query = "mockquery";
 
       // Execute query without profile, should use default CLs (LOCAL_ONE, SERIAL).
       session.execute(query);
 
       Optional<QueryLog> log =
-          SIMULACRON_RULE.cluster().getLogs().getQueryLogs().stream()
+          SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs().stream()
               .filter(q -> q.getQuery().equals(query))
               .findFirst();
 
@@ -157,13 +156,13 @@ public class DriverExecutionProfileSimulacronIT {
                 assertThat(l.getSerialConsistency().toString()).isEqualTo("SERIAL");
               });
 
-      SIMULACRON_RULE.cluster().clearLogs();
+      SIMULACRON_EXTENSION.cluster().clearLogs();
 
       // Execute query with profile, should use profile CLs
       session.execute(SimpleStatement.builder(query).setExecutionProfileName("cl").build());
 
       log =
-          SIMULACRON_RULE.cluster().getLogs().getQueryLogs().stream()
+          SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs().stream()
               .filter(q -> q.getQuery().equals(query))
               .findFirst();
 

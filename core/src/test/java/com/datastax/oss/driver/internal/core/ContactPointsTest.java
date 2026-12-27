@@ -19,7 +19,7 @@ package com.datastax.oss.driver.internal.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.filter;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.verify;
 
@@ -36,17 +36,17 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.Set;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ContactPointsTest {
 
   @Mock private Appender<ILoggingEvent> appender;
@@ -54,7 +54,7 @@ public class ContactPointsTest {
   private Logger logger;
   private Level initialLogLevel;
 
-  @Before
+  @BeforeEach
   public void setup() {
     logger = (Logger) LoggerFactory.getLogger(ContactPoints.class);
     initialLogLevel = logger.getLevel();
@@ -62,7 +62,7 @@ public class ContactPointsTest {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
     logger.setLevel(initialLogLevel);
@@ -103,8 +103,8 @@ public class ContactPointsTest {
   public void should_parse_host_and_port_and_resolve_all_a_records() throws UnknownHostException {
     int localhostARecordsCount = InetAddress.getAllByName("localhost").length;
     assumeTrue(
-        "This test assumes that localhost resolves to multiple A-records",
-        localhostARecordsCount >= 2);
+        localhostARecordsCount >= 2,
+        "This test assumes that localhost resolves to multiple A-records");
 
     Set<EndPoint> endPoints =
         ContactPoints.merge(Collections.emptySet(), ImmutableList.of("localhost:9042"), true);

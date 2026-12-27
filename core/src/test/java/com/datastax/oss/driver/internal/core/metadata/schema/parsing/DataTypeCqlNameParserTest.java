@@ -32,8 +32,8 @@ import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metadata.schema.ShallowUserDefinedType;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 
 public class DataTypeCqlNameParserTest {
@@ -43,7 +43,7 @@ public class DataTypeCqlNameParserTest {
   @Mock private InternalDriverContext context;
   private DataTypeCqlNameParser parser;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     parser = new DataTypeCqlNameParser();
   }

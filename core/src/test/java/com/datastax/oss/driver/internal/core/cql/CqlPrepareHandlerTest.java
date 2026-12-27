@@ -54,8 +54,8 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -71,7 +71,7 @@ public class CqlPrepareHandlerTest {
   private final Map<String, ByteBuffer> payload =
       ImmutableMap.of("key1", ByteBuffer.wrap(new byte[] {1, 2, 3, 4}));
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
   }

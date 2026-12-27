@@ -28,25 +28,20 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.session.Request;
 import com.datastax.oss.driver.api.core.tracker.RequestIdGenerator;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.protocol.internal.util.collection.NullAllowingImmutableMap;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class RequestIdGeneratorIT {
-  private CcmRule ccmRule = CcmRule.getInstance();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule);
+  @RegisterExtension private CcmExtension ccmExtension = CcmExtension.getInstance();
 
   @Test
   public void should_write_uuid_to_custom_payload_with_key() {
@@ -54,7 +49,7 @@ public class RequestIdGeneratorIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.REQUEST_ID_GENERATOR_CLASS, "UuidRequestIdGenerator")
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       String query = "SELECT * FROM system.local";
       ResultSet rs = session.execute(query);
       ByteBuffer id = rs.getExecutionInfo().getRequest().getCustomPayload().get("request-id");
@@ -69,7 +64,7 @@ public class RequestIdGeneratorIT {
             .withString(
                 DefaultDriverOption.REQUEST_ID_GENERATOR_CLASS, "W3CContextRequestIdGenerator")
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       String query = "SELECT * FROM system.local";
       ResultSet rs = session.execute(query);
       ByteBuffer id = rs.getExecutionInfo().getRequest().getCustomPayload().get("request-id");
@@ -105,7 +100,7 @@ public class RequestIdGeneratorIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.baseBuilder()
-                .addContactEndPoints(ccmRule.getContactPoints())
+                .addContactEndPoints(ccmExtension.getContactPoints())
                 .withRequestIdGenerator(myRequestIdGenerator)
                 .build()) {
       String query = "SELECT * FROM system.local";
@@ -118,7 +113,7 @@ public class RequestIdGeneratorIT {
   @Test
   public void should_not_write_id_to_custom_payload_when_key_is_not_set() {
     DriverConfigLoader loader = SessionUtils.configLoaderBuilder().build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       String query = "SELECT * FROM system.local";
       ResultSet rs = session.execute(query);
       assertThat(rs.getExecutionInfo().getRequest().getCustomPayload().get("request-id")).isNull();
@@ -132,7 +127,7 @@ public class RequestIdGeneratorIT {
             .withString(
                 DefaultDriverOption.REQUEST_ID_GENERATOR_CLASS, "W3CContextRequestIdGenerator")
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       String query = "SELECT * FROM system.local";
       Map<String, ByteBuffer> customPayload =
           new NullAllowingImmutableMap.Builder<String, ByteBuffer>(1).put("my_key", null).build();

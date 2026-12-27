@@ -20,7 +20,7 @@ package com.datastax.oss.driver.api.testinfra.simulacron;
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.metadata.EndPoint;
-import com.datastax.oss.driver.api.testinfra.CassandraResourceRule;
+import com.datastax.oss.driver.api.testinfra.CassandraResourceExtension;
 import com.datastax.oss.driver.internal.core.metadata.DefaultEndPoint;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.server.BoundCluster;
@@ -31,7 +31,19 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-public class SimulacronRule extends CassandraResourceRule {
+/**
+ * A JUnit Jupiter extension that registers a Simulacron cluster for a test.
+ *
+ * <pre>{@code
+ * @RegisterExtension @Order(1)
+ * static final SimulacronExtension SIMULACRON =
+ *     new SimulacronExtension(ClusterSpec.builder().withNodes(3));
+ *
+ * @RegisterExtension @Order(2)
+ * static final SessionExtension<CqlSession> SESSION = SessionExtension.builder(SIMULACRON).build();
+ * }</pre>
+ */
+public class SimulacronExtension extends CassandraResourceExtension {
   // TODO perhaps share server some other way
   // TODO: Temporarily do not release addresses to ensure IPs are always ordered
   // TODO: Add a way to configure the server for multiple nodes per ip
@@ -49,11 +61,11 @@ public class SimulacronRule extends CassandraResourceRule {
 
   private final AtomicBoolean started = new AtomicBoolean();
 
-  public SimulacronRule(ClusterSpec clusterSpec) {
+  public SimulacronExtension(ClusterSpec clusterSpec) {
     this.clusterSpec = clusterSpec;
   }
 
-  public SimulacronRule(ClusterSpec.Builder clusterSpec) {
+  public SimulacronExtension(ClusterSpec.Builder clusterSpec) {
     this(clusterSpec.build());
   }
 
@@ -72,7 +84,7 @@ public class SimulacronRule extends CassandraResourceRule {
 
   @Override
   protected void before() {
-    // prevent duplicate initialization of rule
+    // prevent duplicate initialization
     if (started.compareAndSet(false, true)) {
       boundCluster = server.register(clusterSpec);
     }
@@ -81,6 +93,8 @@ public class SimulacronRule extends CassandraResourceRule {
   @Override
   protected void after() {
     boundCluster.close();
+    // allow the extension to be set up again (e.g. when registered on an instance field)
+    started.set(false);
   }
 
   /** @return All nodes in first data center. */
@@ -94,5 +108,10 @@ public class SimulacronRule extends CassandraResourceRule {
   @Override
   public ProtocolVersion getHighestProtocolVersion() {
     return DefaultProtocolVersion.V4;
+  }
+
+  @Override
+  public boolean isSimulacron() {
+    return true;
   }
 }

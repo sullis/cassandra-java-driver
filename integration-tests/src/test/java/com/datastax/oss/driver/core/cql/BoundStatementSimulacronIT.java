@@ -29,8 +29,7 @@ import com.datastax.oss.driver.api.core.DriverTimeoutException;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Execute;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -41,39 +40,39 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class BoundStatementSimulacronIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  @Before
+  @BeforeEach
   public void clearPrimes() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   @Test
   public void should_use_consistencies_from_simple_statement() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       SimpleStatement st =
           SimpleStatement.builder("SELECT * FROM test where k = ?")
               .setConsistencyLevel(DefaultConsistencyLevel.TWO)
               .setSerialConsistencyLevel(DefaultConsistencyLevel.LOCAL_SERIAL)
               .build();
       PreparedStatement prepared = session.prepare(st);
-      SIMULACRON_RULE.cluster().clearLogs();
+      SIMULACRON_EXTENSION.cluster().clearLogs();
       // since query is unprimed, we use a text value for bind parameter as this is
       // what simulacron expects for unprimed statements.
       session.execute(prepared.bind("0"));
 
-      List<QueryLog> logs = SIMULACRON_RULE.cluster().getLogs().getQueryLogs();
+      List<QueryLog> logs = SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs();
       assertThat(logs).hasSize(1);
 
       QueryLog log = logs.get(0);
@@ -90,7 +89,7 @@ public class BoundStatementSimulacronIT {
 
   @Test
   public void should_use_consistencies() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       // set consistencies on simple statement, but they will be unused since
       // overridden by bound statement.
       SimpleStatement st =
@@ -99,7 +98,7 @@ public class BoundStatementSimulacronIT {
               .setSerialConsistencyLevel(DefaultConsistencyLevel.LOCAL_SERIAL)
               .build();
       PreparedStatement prepared = session.prepare(st);
-      SIMULACRON_RULE.cluster().clearLogs();
+      SIMULACRON_EXTENSION.cluster().clearLogs();
       // since query is unprimed, we use a text value for bind parameter as this is
       // what simulacron expects for unprimed statements.
       session.execute(
@@ -109,7 +108,7 @@ public class BoundStatementSimulacronIT {
               .setSerialConsistencyLevel(DefaultConsistencyLevel.SERIAL)
               .build());
 
-      List<QueryLog> logs = SIMULACRON_RULE.cluster().getLogs().getQueryLogs();
+      List<QueryLog> logs = SIMULACRON_EXTENSION.cluster().getLogs().getQueryLogs();
       assertThat(logs).hasSize(1);
 
       QueryLog log = logs.get(0);
@@ -126,10 +125,10 @@ public class BoundStatementSimulacronIT {
 
   @Test
   public void should_use_timeout_from_simple_statement() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       LinkedHashMap<String, Object> params = new LinkedHashMap<>(ImmutableMap.of("k", 0));
       LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("k", "int"));
-      SIMULACRON_RULE
+      SIMULACRON_EXTENSION
           .cluster()
           .prime(
               when(query(
@@ -157,11 +156,11 @@ public class BoundStatementSimulacronIT {
 
   @Test
   public void should_use_timeout() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       LinkedHashMap<String, Object> params = new LinkedHashMap<>(ImmutableMap.of("k", 0));
       LinkedHashMap<String, String> paramTypes = new LinkedHashMap<>(ImmutableMap.of("k", "int"));
       // set timeout on simple statement, but will be unused since overridden by bound statement.
-      SIMULACRON_RULE
+      SIMULACRON_EXTENSION
           .cluster()
           .prime(
               when(query(

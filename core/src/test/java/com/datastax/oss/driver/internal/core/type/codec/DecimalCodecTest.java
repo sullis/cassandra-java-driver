@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.math.BigDecimal;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DecimalCodecTest extends CodecTestBase<BigDecimal> {
 
@@ -55,9 +56,9 @@ public class DecimalCodecTest extends CodecTestBase<BigDecimal> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -77,9 +78,9 @@ public class DecimalCodecTest extends CodecTestBase<BigDecimal> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a decimal");
+    assertThatThrownBy(() -> parse("not a decimal")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

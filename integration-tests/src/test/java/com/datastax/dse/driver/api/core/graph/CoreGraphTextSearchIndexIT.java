@@ -18,18 +18,17 @@
 package com.datastax.dse.driver.api.core.graph;
 
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.Lists;
 import java.util.Collection;
 import org.apache.tinkerpop.gremlin.process.traversal.AnonymousTraversalSource;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -37,17 +36,19 @@ import org.junit.rules.TestRule;
     description = "DSE 6.8.0 required for Core graph support")
 public class CoreGraphTextSearchIndexIT extends GraphTextSearchIndexITBase {
 
-  private static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder().withDseWorkloads("graph", "solr").build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withDseWorkloads("graph", "solr").build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      GraphTestSupport.getCoreGraphSessionBuilder(CCM_RULE).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      GraphTestSupport.getCoreGraphSessionBuilder(CCM_EXTENSION).build();
 
   private final GraphTraversalSource g =
       AnonymousTraversalSource.traversal()
-          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_RULE.session()).build())
+          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_EXTENSION.session()).build())
           .with("allow-filtering");
 
   @Override
@@ -122,12 +123,12 @@ public class CoreGraphTextSearchIndexIT extends GraphTextSearchIndexITBase {
         vertex3.toString());
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     for (String setupQuery : textIndices()) {
-      SESSION_RULE.session().execute(ScriptGraphStatement.newInstance(setupQuery));
+      SESSION_EXTENSION.session().execute(ScriptGraphStatement.newInstance(setupQuery));
     }
 
-    CCM_RULE.getCcmBridge().reloadCore(1, SESSION_RULE.getGraphName(), "user", true);
+    CCM_EXTENSION.getCcmBridge().reloadCore(1, SESSION_EXTENSION.getGraphName(), "user", true);
   }
 }

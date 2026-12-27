@@ -22,7 +22,7 @@ import static com.datastax.oss.driver.api.querybuilder.SchemaBuilder.udt;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests for creating DSE extended functions. Most of these tests are copied from the OSS {@code

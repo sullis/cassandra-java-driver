@@ -25,16 +25,14 @@ import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import java.time.Duration;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Checks that case-sensitive UDT names are properly handled in schema metadata.
@@ -45,27 +43,28 @@ import org.junit.rules.TestRule;
  *
  * @see <a href="https://datastax-oss.atlassian.net/browse/JAVA-2028">JAVA-2028</a>
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class CaseSensitiveUdtIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
   @Test
   public void should_expose_metadata_with_correct_case() {
-    boolean supportsFunctions = CCM_RULE.getCassandraVersion().compareTo(Version.V2_2_0) >= 0;
+    boolean supportsFunctions = CCM_EXTENSION.getCassandraVersion().compareTo(Version.V2_2_0) >= 0;
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     session.execute("CREATE TYPE \"Address\"(street text)");
 
@@ -94,8 +93,8 @@ public class CaseSensitiveUdtIT {
     KeyspaceMetadata keyspace =
         session
             .getMetadata()
-            .getKeyspace(SESSION_RULE.keyspace())
-            .orElseThrow(() -> new AssertionError("Couldn't find rule's keyspace"));
+            .getKeyspace(SESSION_EXTENSION.keyspace())
+            .orElseThrow(() -> new AssertionError("Couldn't find the test keyspace"));
 
     UserDefinedType addressType =
         keyspace

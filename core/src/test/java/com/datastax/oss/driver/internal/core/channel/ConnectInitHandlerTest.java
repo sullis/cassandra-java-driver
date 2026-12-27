@@ -22,14 +22,14 @@ import static com.datastax.oss.driver.Assertions.assertThat;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
 import java.net.InetSocketAddress;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class ConnectInitHandlerTest extends ChannelHandlerTestBase {
 
   private TestHandler handler;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.internal.core.type.UserDefinedTypeBuilder;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class UserDefinedTypeTest {
 

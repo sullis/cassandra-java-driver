@@ -19,7 +19,7 @@ package com.datastax.oss.driver.api.core;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class VersionTest {
 

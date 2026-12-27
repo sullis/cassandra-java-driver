@@ -41,43 +41,45 @@ import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.SetEntity;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.Objects;
 import java.util.UUID;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DefaultKeyspaceIT {
   private static final String DEFAULT_KEYSPACE = "default_keyspace";
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_WITH_NO_KEYSPACE_RULE =
-      SessionRule.builder(CCM_RULE).withKeyspace(false).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule chain =
-      RuleChain.outerRule(CCM_RULE).around(SESSION_RULE).around(SESSION_WITH_NO_KEYSPACE_RULE);
+  @RegisterExtension
+  @Order(3)
+  private static final SessionExtension<CqlSession> SESSION_WITH_NO_KEYSPACE_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).withKeyspace(false).build();
 
   private static InventoryMapper mapper;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute(
         SimpleStatement.builder(
                 String.format(
                     "CREATE KEYSPACE IF NOT EXISTS %s WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1}",
                     DEFAULT_KEYSPACE))
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     session.execute(
@@ -85,19 +87,19 @@ public class DefaultKeyspaceIT {
                 String.format(
                     "CREATE TABLE %s.product_simple_default_ks(id uuid PRIMARY KEY, description text)",
                     DEFAULT_KEYSPACE))
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     session.execute(
         SimpleStatement.builder(
                 "CREATE TABLE product_simple_without_ks(id uuid PRIMARY KEY, description text)")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     session.execute(
         SimpleStatement.builder(
                 "CREATE TABLE product_simple_default_ks(id uuid PRIMARY KEY, description text)")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
 
     mapper = new DefaultKeyspaceIT_InventoryMapperBuilder(session).build();
@@ -123,7 +125,7 @@ public class DefaultKeyspaceIT {
     assertThatThrownBy(
             () -> {
               InventoryMapperKsNotSet mapper =
-                  new DefaultKeyspaceIT_InventoryMapperKsNotSetBuilder(SESSION_RULE.session())
+                  new DefaultKeyspaceIT_InventoryMapperKsNotSetBuilder(SESSION_EXTENSION.session())
                       .withCustomState(MapperBuilder.SCHEMA_VALIDATION_ENABLED_SETTING, false)
                       .build();
               mapper.productDaoDefaultKsNotSet();
@@ -151,7 +153,7 @@ public class DefaultKeyspaceIT {
     // Given
     ProductSimpleDefaultKs product = new ProductSimpleDefaultKs(UUID.randomUUID(), "desc_1");
     ProductSimpleDaoDefaultKs dao =
-        mapper.productDaoEntityDefaultOverridden(SESSION_RULE.keyspace());
+        mapper.productDaoEntityDefaultOverridden(SESSION_EXTENSION.keyspace());
     assertThat(dao.findById(product.id)).isNull();
 
     // When
@@ -171,7 +173,7 @@ public class DefaultKeyspaceIT {
               // entity has no keyspace
               InventoryMapperKsNotSet mapper =
                   new DefaultKeyspaceIT_InventoryMapperKsNotSetBuilder(
-                          SESSION_WITH_NO_KEYSPACE_RULE.session())
+                          SESSION_WITH_NO_KEYSPACE_EXTENSION.session())
                       .build();
               mapper.productDaoDefaultKsNotSet();
             })
@@ -191,7 +193,7 @@ public class DefaultKeyspaceIT {
     // but dao methods don't require keyspace (GetEntity, SetEntity)
     InventoryMapperKsNotSet mapper =
         new DefaultKeyspaceIT_InventoryMapperKsNotSetBuilder(
-                SESSION_WITH_NO_KEYSPACE_RULE.session())
+                SESSION_WITH_NO_KEYSPACE_EXTENSION.session())
             .build();
     mapper.productDaoGetAndSetOnly();
   }
@@ -199,22 +201,22 @@ public class DefaultKeyspaceIT {
   @Test
   public void should_initialize_dao_if_default_ks_provided() {
     InventoryMapper mapper =
-        new DefaultKeyspaceIT_InventoryMapperBuilder(SESSION_WITH_NO_KEYSPACE_RULE.session())
+        new DefaultKeyspaceIT_InventoryMapperBuilder(SESSION_WITH_NO_KEYSPACE_EXTENSION.session())
             .build();
     // session has no keyspace, but entity does
     mapper.productDaoDefaultKs();
-    mapper.productDaoEntityDefaultOverridden(SESSION_RULE.keyspace());
+    mapper.productDaoEntityDefaultOverridden(SESSION_EXTENSION.keyspace());
   }
 
   @Test
   public void should_initialize_dao_if_dao_ks_provided() {
     InventoryMapperKsNotSet mapper =
         new DefaultKeyspaceIT_InventoryMapperKsNotSetBuilder(
-                SESSION_WITH_NO_KEYSPACE_RULE.session())
+                SESSION_WITH_NO_KEYSPACE_EXTENSION.session())
             .build();
     // session has no keyspace, but dao has parameter
     mapper.productDaoDefaultKsNotSetOverridden(
-        SESSION_RULE.keyspace(), CqlIdentifier.fromCql("product_simple_default_ks"));
+        SESSION_EXTENSION.keyspace(), CqlIdentifier.fromCql("product_simple_default_ks"));
   }
 
   @Mapper

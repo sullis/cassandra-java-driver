@@ -35,45 +35,46 @@ import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import io.reactivex.Flowable;
 import java.util.List;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class QueryReactiveIT {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   private static DseTestDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
 
     session.execute(
         SimpleStatement.builder(
                 "CREATE TABLE test_entity(id int, rank int, value int, PRIMARY KEY(id, rank))")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
 
     TestMapper testMapper = new QueryReactiveIT_TestMapperBuilder(session).build();
-    dao = testMapper.productDao(sessionRule.keyspace());
+    dao = testMapper.productDao(sessionExtension.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void insertData() {
     for (int i = 0; i < 10; i++) {
       dao.insert(new TestEntity(1, i, i));

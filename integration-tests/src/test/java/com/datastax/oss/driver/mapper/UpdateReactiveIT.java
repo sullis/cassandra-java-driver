@@ -33,57 +33,60 @@ import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import io.reactivex.Flowable;
 import io.reactivex.Single;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "3.6",
     description = "Uses UDT fields in IF conditions (CASSANDRA-7423)")
 public class UpdateReactiveIT extends InventoryITBase {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   private static DseProductDao dao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
 
-    for (String query : createStatements(ccmRule)) {
+    for (String query : createStatements(ccmExtension)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(sessionRule.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(sessionExtension.slowProfile())
+              .build());
     }
 
     DseInventoryMapper dseInventoryMapper =
         new UpdateReactiveIT_DseInventoryMapperBuilder(session).build();
-    dao = dseInventoryMapper.productDao(sessionRule.keyspace());
+    dao = dseInventoryMapper.productDao(sessionExtension.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void clearProductData() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE product")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
   }
 

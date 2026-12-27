@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
@@ -29,8 +30,8 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -39,7 +40,7 @@ public class MapCodecTest extends CodecTestBase<Map<String, Integer>> {
   @Mock private TypeCodec<String> keyCodec;
   @Mock private TypeCodec<Integer> valueCodec;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -182,8 +183,8 @@ public class MapCodecTest extends CodecTestBase<Map<String, Integer>> {
         .containsEntry("c", 3);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_malformed_map() {
-    parse("not a map");
+    assertThatThrownBy(() -> parse("not a map")).isInstanceOf(IllegalArgumentException.class);
   }
 }

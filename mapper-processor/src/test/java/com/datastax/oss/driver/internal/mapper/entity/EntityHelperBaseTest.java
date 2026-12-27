@@ -29,20 +29,17 @@ import com.datastax.oss.driver.api.core.type.codec.registry.CodecRegistry;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class EntityHelperBaseTest {
 
-  @Test
-  @UseDataProvider("typesProvider")
+  @ParameterizedTest
+  @MethodSource("typesProvider")
   public void should_find_not_matching_types(
       Map<CqlIdentifier, GenericType<?>> entityColumns,
       Map<CqlIdentifier, ColumnMetadata> cqlColumns,
@@ -74,7 +71,6 @@ public class EntityHelperBaseTest {
         .hasMessageContaining("There is no cql column for entity column: c1");
   }
 
-  @DataProvider
   public static Object[][] typesProvider() {
     ColumnMetadata columnMetadataText = mock(ColumnMetadata.class);
     when(columnMetadataText.getType()).thenReturn(DataTypes.TEXT);

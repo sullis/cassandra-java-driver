@@ -54,7 +54,7 @@ public class KerberosUtils {
   }
 
   /** Destroys all tickets in the cache with given principal. */
-  public static void destroyTicket(EmbeddedAdsRule ads) throws IOException {
+  public static void destroyTicket(EmbeddedAdsExtension ads) throws IOException {
     executeCommand("kdestroy", ads.getAdsServer());
   }
 }

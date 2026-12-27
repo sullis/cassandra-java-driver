@@ -33,9 +33,6 @@ import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Collections;
@@ -52,16 +49,16 @@ import org.apache.tinkerpop.gremlin.structure.util.detached.DetachedEdge;
 import org.apache.tinkerpop.gremlin.structure.util.detached.DetachedProperty;
 import org.apache.tinkerpop.gremlin.structure.util.detached.DetachedVertex;
 import org.apache.tinkerpop.gremlin.structure.util.detached.DetachedVertexProperty;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class GraphNodeTest {
 
   private GraphBinaryModule graphBinaryModule;
 
-  @Before
+  @BeforeEach
   public void setup() {
     DefaultDriverContext dseDriverContext = mock(DefaultDriverContext.class);
     when(dseDriverContext.getCodecRegistry()).thenReturn(CodecRegistry.DEFAULT);
@@ -92,8 +89,8 @@ public class GraphNodeTest {
     assertThatThrownBy(graphNode::asSet).isExactlyInstanceOf(UnsupportedOperationException.class);
   }
 
-  @Test
-  @UseDataProvider(value = "allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_create_graph_node_for_list(GraphProtocol graphVersion) throws IOException {
     // when
     GraphNode graphNode = serdeAndCreateGraphNode(ImmutableList.of("value"), graphVersion);
@@ -104,8 +101,8 @@ public class GraphNodeTest {
     assertThat(result).isEqualTo(ImmutableList.of("value"));
   }
 
-  @Test
-  @UseDataProvider("allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_create_graph_node_for_map(GraphProtocol graphProtocol) throws IOException {
     // when
     GraphNode graphNode = serdeAndCreateGraphNode(ImmutableMap.of("value", 1234), graphProtocol);
@@ -116,8 +113,8 @@ public class GraphNodeTest {
     assertThat(result).isEqualTo(ImmutableMap.of("value", 1234));
   }
 
-  @Test
-  @UseDataProvider("graphson1_0and2_0")
+  @ParameterizedTest
+  @MethodSource("graphson1_0and2_0")
   public void should_create_graph_node_for_map_for_non_string_key(GraphProtocol graphProtocol)
       throws IOException {
     // when
@@ -129,8 +126,8 @@ public class GraphNodeTest {
     assertThat(result).isEqualTo(ImmutableMap.of("12", 1234));
   }
 
-  @Test
-  @UseDataProvider(value = "allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_calculate_size_of_collection_types(GraphProtocol graphProtocol)
       throws IOException {
     // when
@@ -144,8 +141,8 @@ public class GraphNodeTest {
     assertThat(listNode.size()).isEqualTo(3);
   }
 
-  @Test
-  @UseDataProvider(value = "allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_return_is_value_only_for_scalar_value(GraphProtocol graphProtocol)
       throws IOException {
     // when
@@ -178,8 +175,8 @@ public class GraphNodeTest {
     assertThat(scalarValueNode.isValue()).isTrue();
   }
 
-  @Test
-  @UseDataProvider("objectGraphNodeProtocols")
+  @ParameterizedTest
+  @MethodSource("objectGraphNodeProtocols")
   public void should_check_if_node_is_property_not_map(GraphProtocol graphProtocol)
       throws IOException {
     // when
@@ -202,8 +199,8 @@ public class GraphNodeTest {
     assertThat(propertyNode.asProperty()).isNotNull();
   }
 
-  @Test
-  @UseDataProvider("allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_check_if_node_is_vertex_property(GraphProtocol graphProtocol)
       throws IOException {
     // when
@@ -227,8 +224,8 @@ public class GraphNodeTest {
     assertThatThrownBy(pathNode::asPath).isExactlyInstanceOf(UnsupportedOperationException.class);
   }
 
-  @Test
-  @UseDataProvider("objectGraphNodeProtocols")
+  @ParameterizedTest
+  @MethodSource("objectGraphNodeProtocols")
   public void should_check_if_node_is_path(GraphProtocol graphProtocol) throws IOException {
     // when
     GraphNode pathNode = serdeAndCreateGraphNode(EmptyPath.instance(), graphProtocol);
@@ -238,8 +235,8 @@ public class GraphNodeTest {
     assertThat(pathNode.asPath()).isNotNull();
   }
 
-  @Test
-  @UseDataProvider("allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_check_if_node_is_vertex(GraphProtocol graphProtocol) throws IOException {
     // when
     GraphNode vertexNode =
@@ -250,8 +247,8 @@ public class GraphNodeTest {
     assertThat(vertexNode.asVertex()).isNotNull();
   }
 
-  @Test
-  @UseDataProvider("allGraphProtocols")
+  @ParameterizedTest
+  @MethodSource("allGraphProtocols")
   public void should_check_if_node_is_edge(GraphProtocol graphProtocol) throws IOException {
     // when
     GraphNode edgeNode =
@@ -282,17 +279,14 @@ public class GraphNodeTest {
     }
   }
 
-  @DataProvider
   public static Object[][] allGraphProtocols() {
     return new Object[][] {{GRAPHSON_1_0}, {GRAPHSON_2_0}, {GRAPH_BINARY_1_0}};
   }
 
-  @DataProvider
   public static Object[][] graphson1_0and2_0() {
     return new Object[][] {{GRAPHSON_1_0}, {GRAPHSON_2_0}};
   }
 
-  @DataProvider
   public static Object[][] objectGraphNodeProtocols() {
     return new Object[][] {{GRAPHSON_2_0}, {GRAPH_BINARY_1_0}};
   }

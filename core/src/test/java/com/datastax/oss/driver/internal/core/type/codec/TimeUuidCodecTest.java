@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.util.UUID;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TimeUuidCodecTest extends CodecTestBase<UUID> {
 
@@ -41,10 +42,14 @@ public class TimeUuidCodecTest extends CodecTestBase<UUID> {
     assertThat(encode(TIME_BASED)).isEqualTo("0x58046580293811e7b0631332a5f033c2");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_not_encode_non_time_uuid() {
-    assertThat(codec.accepts(NOT_TIME_BASED)).isFalse();
-    encode(NOT_TIME_BASED);
+    assertThatThrownBy(
+            () -> {
+              assertThat(codec.accepts(NOT_TIME_BASED)).isFalse();
+              encode(NOT_TIME_BASED);
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -52,9 +57,9 @@ public class TimeUuidCodecTest extends CodecTestBase<UUID> {
     assertThat(format(TIME_BASED)).isEqualTo("58046580-2938-11e7-b063-1332a5f033c2");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_not_format_non_time_uuid() {
-    format(NOT_TIME_BASED);
+    assertThatThrownBy(() -> format(NOT_TIME_BASED)).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

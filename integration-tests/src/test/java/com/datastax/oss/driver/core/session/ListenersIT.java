@@ -34,31 +34,30 @@ import com.datastax.oss.driver.api.core.metadata.schema.SchemaChangeListenerBase
 import com.datastax.oss.driver.api.core.session.Session;
 import com.datastax.oss.driver.api.core.tracker.RequestTracker;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.shaded.guava.common.util.concurrent.Uninterruptibles;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@Category(ParallelizableTests.class)
-@RunWith(MockitoJUnitRunner.class)
+@Tag("ParallelizableTests")
+@ExtendWith(MockitoExtension.class)
 public class ListenersIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   @Mock private NodeStateListener nodeListener1;
   @Mock private NodeStateListener nodeListener2;
@@ -75,7 +74,7 @@ public class ListenersIT {
     try (CqlSession session =
         (CqlSession)
             SessionUtils.baseBuilder()
-                .addContactEndPoints(SIMULACRON_RULE.getContactPoints())
+                .addContactEndPoints(SIMULACRON_EXTENSION.getContactPoints())
                 .addNodeStateListener(new SafeInitNodeStateListener(nodeListener1, true))
                 .addNodeStateListener(new SafeInitNodeStateListener(nodeListener2, true))
                 .addSchemaChangeListener(schemaListener1)
@@ -108,10 +107,10 @@ public class ListenersIT {
       inOrder2.verify(nodeListener2).onUp(nodeCaptor2.capture());
 
       assertThat(nodeCaptor1.getValue().getEndPoint())
-          .isEqualTo(SIMULACRON_RULE.getContactPoints().iterator().next());
+          .isEqualTo(SIMULACRON_EXTENSION.getContactPoints().iterator().next());
 
       assertThat(nodeCaptor2.getValue().getEndPoint())
-          .isEqualTo(SIMULACRON_RULE.getContactPoints().iterator().next());
+          .isEqualTo(SIMULACRON_EXTENSION.getContactPoints().iterator().next());
 
       // SchemaChangeListener#onSessionReady is called asynchronously from AdminExecutor so we may
       // have to wait a little

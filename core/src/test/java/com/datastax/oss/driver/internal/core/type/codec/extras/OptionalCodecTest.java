@@ -24,12 +24,12 @@ import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.internal.core.type.codec.CodecTestBase;
 import java.util.Optional;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class OptionalCodecTest extends CodecTestBase<Optional<Integer>> {
 
-  @Before
+  @BeforeEach
   public void setup() {
     codec = ExtraTypeCodecs.optionalOf(TypeCodecs.INT);
   }

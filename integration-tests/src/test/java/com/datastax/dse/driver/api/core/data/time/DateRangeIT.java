@@ -27,42 +27,44 @@ import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.data.TupleValue;
 import com.datastax.oss.driver.api.core.data.UdtValue;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.google.common.collect.Sets;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category({ParallelizableTests.class})
+@Tag("ParallelizableTests")
 @BackendRequirement(type = BackendType.DSE, minInclusive = "5.1")
 public class DateRangeIT {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
                   .build())
           .build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @Rule public TestName testName = new TestName();
+  public String testName;
 
   /**
    * Validates that data can be retrieved by primary key where its primary key is a 'DateRangeType'
@@ -70,8 +72,8 @@ public class DateRangeIT {
    */
   @Test
   public void should_use_date_range_as_primary_key() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format("CREATE TABLE %s (k 'DateRangeType' PRIMARY KEY, v int)", tableName));
@@ -115,8 +117,8 @@ public class DateRangeIT {
    */
   @Test
   public void should_store_date_range() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format("CREATE TABLE %s (k int PRIMARY KEY, v 'DateRangeType')", tableName));
@@ -149,8 +151,8 @@ public class DateRangeIT {
    */
   @Test
   public void should_disallow_invalid_order() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format("CREATE TABLE %s (k int PRIMARY KEY, v 'DateRangeType')", tableName));
@@ -171,8 +173,8 @@ public class DateRangeIT {
   /** Validates that {@link DateRange} can be used in UDT and Tuple types. */
   @Test
   public void should_allow_date_range_in_udt_and_tuple() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute("CREATE TYPE IF NOT EXISTS test_udt (i int, range 'DateRangeType')");
     session.execute(
@@ -219,8 +221,8 @@ public class DateRangeIT {
   /** Validates that {@link DateRange} can be used in Collection types (Map, Set, List). */
   @Test
   public void should_allow_date_range_in_collections() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format(
@@ -279,8 +281,8 @@ public class DateRangeIT {
    */
   @Test
   public void should_bind_date_range_in_prepared_statement() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format("CREATE TABLE %s (k int PRIMARY KEY, v 'DateRangeType')", tableName));
@@ -329,8 +331,8 @@ public class DateRangeIT {
    */
   @Test
   public void should_select_date_range_using_json() throws Exception {
-    CqlSession session = sessionRule.session();
-    String tableName = testName.getMethodName();
+    CqlSession session = sessionExtension.session();
+    String tableName = testName;
 
     session.execute(
         String.format("CREATE TABLE %s (k int PRIMARY KEY, v 'DateRangeType')", tableName));
@@ -352,5 +354,13 @@ public class DateRangeIT {
     session.execute(statement.bind(1, expected));
     rows = session.execute("SELECT JSON * FROM " + tableName).all();
     assertThat(rows.get(0).getString(0)).isEqualTo("{\"k\": 1, \"v\": \"*\"}");
+  }
+
+  @BeforeEach
+  public void setup(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.testName = testMethod.get().getName();
+    }
   }
 }

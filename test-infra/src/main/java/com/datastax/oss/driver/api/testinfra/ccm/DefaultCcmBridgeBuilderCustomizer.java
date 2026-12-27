@@ -20,7 +20,7 @@ package com.datastax.oss.driver.api.testinfra.ccm;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 
-/** @see CcmRule */
+/** @see CcmExtension */
 @SuppressWarnings("unused")
 public class DefaultCcmBridgeBuilderCustomizer {
 

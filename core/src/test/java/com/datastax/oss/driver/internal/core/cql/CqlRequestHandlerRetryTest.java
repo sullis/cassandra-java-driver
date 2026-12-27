@@ -55,8 +55,6 @@ import com.datastax.oss.protocol.internal.response.Error;
 import com.datastax.oss.protocol.internal.response.error.ReadTimeout;
 import com.datastax.oss.protocol.internal.response.error.Unavailable;
 import com.datastax.oss.protocol.internal.response.error.WriteTimeout;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -64,12 +62,13 @@ import java.util.Iterator;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
 
-  @Test
-  @UseDataProvider("allIdempotenceConfigs")
+  @ParameterizedTest
+  @MethodSource("allIdempotenceConfigs")
   public void should_always_try_next_node_if_bootstrapping(
       boolean defaultIdempotence, Statement<?> statement) {
     try (RequestHandlerTestHarness harness =
@@ -110,8 +109,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("allIdempotenceConfigs")
+  @ParameterizedTest
+  @MethodSource("allIdempotenceConfigs")
   public void should_always_rethrow_query_validation_error(
       boolean defaultIdempotence, Statement<?> statement) {
     try (RequestHandlerTestHarness harness =
@@ -150,8 +149,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_try_next_node_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -201,8 +200,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_try_same_node_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -252,8 +251,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_ignore_error_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -300,8 +299,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_rethrow_error_if_idempotent_and_retry_policy_decides_so(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
     RequestHandlerTestHarness.Builder harnessBuilder =
@@ -338,8 +337,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndNotIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndNotIdempotent")
   public void should_rethrow_error_if_not_idempotent_and_error_unsafe_or_policy_rethrows(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
 
@@ -390,8 +389,8 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     }
   }
 
-  @Test
-  @UseDataProvider("failureAndIdempotent")
+  @ParameterizedTest
+  @MethodSource("failureAndIdempotent")
   public void should_not_fail_with_duplicate_key_when_retrying_with_request_id_generator(
       FailureScenario failureScenario, boolean defaultIdempotence, Statement<?> statement) {
 
@@ -473,7 +472,6 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
     abstract void mockRetryPolicyVerdict(RetryPolicy policy, RetryVerdict verdict);
   }
 
-  @DataProvider
   public static Object[][] failure() {
     return TestDataProviders.fromList(
         new FailureScenario(
@@ -595,12 +593,10 @@ public class CqlRequestHandlerRetryTest extends CqlRequestHandlerTestBase {
         });
   }
 
-  @DataProvider
   public static Object[][] failureAndIdempotent() {
     return TestDataProviders.combine(failure(), idempotentConfig());
   }
 
-  @DataProvider
   public static Object[][] failureAndNotIdempotent() {
     return TestDataProviders.combine(failure(), nonIdempotentConfig());
   }

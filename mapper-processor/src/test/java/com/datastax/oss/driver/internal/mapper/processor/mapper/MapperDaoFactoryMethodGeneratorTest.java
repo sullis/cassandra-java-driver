@@ -26,26 +26,21 @@ import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class MapperDaoFactoryMethodGeneratorTest extends MapperMethodGeneratorTest {
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(String expectedError, MethodSpec method) {
     super.should_fail_with_expected_error(expectedError, method);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     return new Object[][] {
       {
@@ -120,14 +115,13 @@ public class MapperDaoFactoryMethodGeneratorTest extends MapperMethodGeneratorTe
     };
   }
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("validSignatures")
+  @MethodSource("validSignatures")
   public void should_succeed_without_warnings(MethodSpec method) {
     super.should_succeed_without_warnings(method);
   }
 
-  @DataProvider
   public static Object[][] validSignatures() {
     return new Object[][] {
       {

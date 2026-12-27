@@ -26,7 +26,7 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.TypeSpec;
 import javax.lang.model.element.Modifier;
 import javax.tools.StandardLocation;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** Checks that the mapper correctly processes nested annotated types. */
 public class MapperAnnotationTest extends MapperProcessorTest {

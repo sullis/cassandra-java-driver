@@ -20,7 +20,7 @@ package com.datastax.oss.driver.api.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.internal.core.util.Reflection;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ProvidedDependencyTest {
   @Test

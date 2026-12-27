@@ -20,6 +20,7 @@ package com.datastax.oss.driver.core.cql;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.codahale.metrics.Gauge;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -36,12 +37,11 @@ import com.datastax.oss.driver.api.core.metadata.token.Token;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.core.metadata.token.DefaultTokenMap;
 import com.datastax.oss.driver.internal.core.metadata.token.TokenFactory;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
@@ -50,14 +50,12 @@ import com.google.common.collect.ImmutableList;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.concurrent.CompletionStage;
-import junit.framework.TestCase;
 import org.assertj.core.api.AbstractThrowableAssert;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Note: at the time of writing, some of these tests exercises features of an unreleased Cassandra
@@ -67,13 +65,17 @@ import org.junit.rules.TestRule;
  *   -Dccm.version=4.0.0 -Dccm.directory=/path/to/cassandra -Ddatastax-java-driver.advanced.protocol.version=V5
  * </pre>
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PreparedStatementIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 2)
@@ -81,9 +83,7 @@ public class PreparedStatementIT {
                   .build())
           .build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @Before
+  @BeforeEach
   public void setupSchema() {
     for (String query :
         ImmutableList.of(
@@ -98,15 +98,17 @@ public class PreparedStatementIT {
   }
 
   private void executeDdl(String query) {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
-            SimpleStatement.builder(query).setExecutionProfile(sessionRule.slowProfile()).build());
+            SimpleStatement.builder(query)
+                .setExecutionProfile(sessionExtension.slowProfile())
+                .build());
   }
 
   @Test
   public void should_have_empty_result_definitions_for_insert_query_without_bound_variable() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared =
           session.prepare("INSERT INTO prepared_statement_test (a, b, c) VALUES (1, 1, 1)");
       assertThat(prepared.getVariableDefinitions()).isEmpty();
@@ -117,7 +119,7 @@ public class PreparedStatementIT {
 
   @Test
   public void should_have_non_empty_result_definitions_for_insert_query_with_bound_variable() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared =
           session.prepare("INSERT INTO prepared_statement_test (a, b, c) VALUES (?, ?, ?)");
       assertThat(prepared.getVariableDefinitions()).hasSize(3);
@@ -128,7 +130,7 @@ public class PreparedStatementIT {
 
   @Test
   public void should_have_empty_variable_definitions_for_select_query_without_bound_variable() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared =
           session.prepare("SELECT a,b,c FROM prepared_statement_test WHERE a = 1");
       assertThat(prepared.getVariableDefinitions()).isEmpty();
@@ -139,7 +141,7 @@ public class PreparedStatementIT {
 
   @Test
   public void should_have_non_empty_variable_definitions_for_select_query_with_bound_variable() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace())) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace())) {
       PreparedStatement prepared =
           session.prepare("SELECT a,b,c FROM prepared_statement_test WHERE a = ?");
       assertThat(prepared.getVariableDefinitions()).hasSize(1);
@@ -152,14 +154,14 @@ public class PreparedStatementIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_update_metadata_when_schema_changed_across_executions() {
     // Given
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     PreparedStatement ps = session.prepare("SELECT * FROM prepared_statement_test WHERE a = ?");
     ByteBuffer idBefore = ps.getResultMetadataId();
 
     // When
     session.execute(
         SimpleStatement.builder("ALTER TABLE prepared_statement_test ADD d int")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
     BoundStatement bs = ps.bind(1);
     ResultSet rows = session.execute(bs);
@@ -181,7 +183,7 @@ public class PreparedStatementIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_update_metadata_when_schema_changed_across_pages() {
     // Given
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     PreparedStatement ps = session.prepare("SELECT * FROM prepared_statement_test");
     ByteBuffer idBefore = ps.getResultMetadataId();
     assertThat(ps.getResultSetDefinitions()).hasSize(3);
@@ -194,7 +196,7 @@ public class PreparedStatementIT {
     for (Row row : rows.currentPage()) {
       try {
         row.getInt("d");
-        TestCase.fail("expected an error");
+        fail("expected an error");
       } catch (IllegalArgumentException e) {
         /*expected*/
       }
@@ -203,7 +205,7 @@ public class PreparedStatementIT {
     // When
     session.execute(
         SimpleStatement.builder("ALTER TABLE prepared_statement_test ADD d int")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
 
     // Then
@@ -226,8 +228,8 @@ public class PreparedStatementIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_update_metadata_when_schema_changed_across_sessions() {
     // Given
-    CqlSession session1 = sessionRule.session();
-    CqlSession session2 = SessionUtils.newSession(ccmRule, sessionRule.keyspace());
+    CqlSession session1 = sessionExtension.session();
+    CqlSession session2 = SessionUtils.newSession(ccmExtension, sessionExtension.keyspace());
 
     PreparedStatement ps1 = session1.prepare("SELECT * FROM prepared_statement_test WHERE a = ?");
     PreparedStatement ps2 = session2.prepare("SELECT * FROM prepared_statement_test WHERE a = ?");
@@ -273,7 +275,7 @@ public class PreparedStatementIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_fail_to_reprepare_if_query_becomes_invalid() {
     // Given
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute("ALTER TABLE prepared_statement_test ADD d int");
     PreparedStatement ps =
         session.prepare("SELECT a, b, c, d FROM prepared_statement_test WHERE a = ?");
@@ -291,7 +293,7 @@ public class PreparedStatementIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_not_store_metadata_for_conditional_updates() {
-    should_not_store_metadata_for_conditional_updates(sessionRule.session());
+    should_not_store_metadata_for_conditional_updates(sessionExtension.session());
   }
 
   @Test
@@ -302,7 +304,8 @@ public class PreparedStatementIT {
             .withString(DefaultDriverOption.PROTOCOL_VERSION, "V4")
             .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, sessionRule.keyspace(), loader)) {
+    try (CqlSession session =
+        SessionUtils.newSession(ccmExtension, sessionExtension.keyspace(), loader)) {
       should_not_store_metadata_for_conditional_updates(session);
     }
   }
@@ -448,13 +451,14 @@ public class PreparedStatementIT {
    * @see <a href="https://issues.apache.org/jira/browse/CASSANDRA-15252">CASSANDRA-15252</a>
    */
   private AbstractThrowableAssert<?, ? extends Throwable> assertableReprepareAfterIdChange() {
-    try (CqlSession session = SessionUtils.newSession(ccmRule)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension)) {
       PreparedStatement preparedStatement =
           session.prepare(
               String.format(
-                  "SELECT * FROM %s.prepared_statement_test WHERE a = ?", sessionRule.keyspace()));
+                  "SELECT * FROM %s.prepared_statement_test WHERE a = ?",
+                  sessionExtension.keyspace()));
 
-      session.execute("USE " + sessionRule.keyspace().asCql(false));
+      session.execute("USE " + sessionExtension.keyspace().asCql(false));
 
       // Drop and recreate the table to invalidate the prepared statement server-side
       executeDdl("DROP TABLE prepared_statement_test");
@@ -509,7 +513,7 @@ public class PreparedStatementIT {
   }
 
   private void should_infer_routing_information_when_partition_key_is_bound(String queryString) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     TokenFactory tokenFactory =
         ((DefaultTokenMap) session.getMetadata().getTokenMap().orElseThrow(AssertionError::new))
             .getTokenFactory();
@@ -523,7 +527,7 @@ public class PreparedStatementIT {
 
     BoundStatement boundStatement = session.prepare(queryString).bind().setInt("a", 1);
 
-    assertThat(boundStatement.getRoutingKeyspace()).isEqualTo(sessionRule.keyspace());
+    assertThat(boundStatement.getRoutingKeyspace()).isEqualTo(sessionExtension.keyspace());
     assertThat(tokenFactory.hash(boundStatement.getRoutingKey())).isEqualTo(expectedToken);
   }
 
@@ -541,7 +545,7 @@ public class PreparedStatementIT {
 
   private void should_return_null_routing_information_when_single_partition_key_is_unbound(
       String queryString) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     BoundStatement boundStatement = session.prepare(queryString).bind();
     assertThat(boundStatement.getRoutingKey()).isNull();
   }
@@ -552,8 +556,8 @@ public class PreparedStatementIT {
 
   private CqlSession sessionWithCacheSizeMetric() {
     return SessionUtils.newSession(
-        ccmRule,
-        sessionRule.keyspace(),
+        ccmExtension,
+        sessionExtension.keyspace(),
         SessionUtils.configLoaderBuilder()
             .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 2)
             .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))

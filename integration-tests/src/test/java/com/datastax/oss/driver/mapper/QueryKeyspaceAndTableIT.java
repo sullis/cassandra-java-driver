@@ -32,26 +32,27 @@ import com.datastax.oss.driver.api.mapper.annotations.DefaultNullSavingStrategy;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Covers the keyspace and table placeholders in {@link Query} methods. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class QueryKeyspaceAndTableIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static final CqlIdentifier FOO_TABLE_ID = CqlIdentifier.fromCql("foo");
   private static final CqlIdentifier OTHER_KEYSPACE =
@@ -59,9 +60,9 @@ public class QueryKeyspaceAndTableIT {
 
   private static TestMapper mapper;
 
-  @BeforeClass
+  @BeforeAll
   public static void createSchema() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     for (String query :
         ImmutableList.of(
@@ -71,7 +72,9 @@ public class QueryKeyspaceAndTableIT {
                 OTHER_KEYSPACE.asCql(false)),
             String.format("CREATE TABLE %s.foo(k int PRIMARY KEY)", OTHER_KEYSPACE.asCql(false)))) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     session.execute("INSERT INTO foo (k) VALUES (1)");
@@ -86,7 +89,7 @@ public class QueryKeyspaceAndTableIT {
   @Test
   public void should_substitute_keyspaceId_and_tableId() {
     DaoWithKeyspaceAndTableId dao =
-        mapper.daoWithKeyspaceAndTableId(SESSION_RULE.keyspace(), FOO_TABLE_ID);
+        mapper.daoWithKeyspaceAndTableId(SESSION_EXTENSION.keyspace(), FOO_TABLE_ID);
     assertThat(dao.count()).isEqualTo(1);
   }
 
@@ -104,7 +107,7 @@ public class QueryKeyspaceAndTableIT {
   @Test
   public void should_fail_to_substitute_tableId_if_dao_has_no_table() {
     Throwable t =
-        catchThrowable(() -> mapper.daoWithKeyspaceAndTableId(SESSION_RULE.keyspace(), null));
+        catchThrowable(() -> mapper.daoWithKeyspaceAndTableId(SESSION_EXTENSION.keyspace(), null));
     assertThat(t)
         .isInstanceOf(MapperException.class)
         .hasMessage(
@@ -128,7 +131,7 @@ public class QueryKeyspaceAndTableIT {
   @Test
   public void should_fail_to_substitute_qualifiedTableId_if_dao_has_no_table() {
     Throwable t =
-        catchThrowable(() -> mapper.daoWithQualifiedTableId(SESSION_RULE.keyspace(), null));
+        catchThrowable(() -> mapper.daoWithQualifiedTableId(SESSION_EXTENSION.keyspace(), null));
     assertThat(t)
         .isInstanceOf(MapperException.class)
         .hasMessage(

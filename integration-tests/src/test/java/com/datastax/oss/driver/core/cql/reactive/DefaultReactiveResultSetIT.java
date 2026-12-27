@@ -32,40 +32,39 @@ import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.cql.EmptyColumnDefinitions;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import io.reactivex.Flowable;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-@RunWith(DataProviderRunner.class)
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DefaultReactiveResultSetIT {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @BeforeClass
+  @BeforeAll
   public static void initialize() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SchemaChangeSynchronizer.withLock(
         () -> {
           session.execute(createSlowStatement("DROP TABLE IF EXISTS test_reactive_read"));
@@ -84,33 +83,31 @@ public class DefaultReactiveResultSetIT {
           SimpleStatement.builder("INSERT INTO test_reactive_read (pk, cc, v) VALUES (0, ?, ?)")
               .addPositionalValue(i)
               .addPositionalValue(i)
-              .setExecutionProfile(sessionRule.slowProfile())
+              .setExecutionProfile(sessionExtension.slowProfile())
               .build());
     }
   }
 
   static Statement<?> createSlowStatement(String statement) {
     return SimpleStatement.builder(statement)
-        .setExecutionProfile(sessionRule.slowProfile())
+        .setExecutionProfile(sessionExtension.slowProfile())
         .build();
   }
 
-  @Before
+  @BeforeEach
   public void truncateTables() throws Exception {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE test_reactive_write")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build());
   }
 
-  @Test
-  @DataProvider(
-      value = {"1", "10", "100", "999", "1000", "1001", "2000"},
-      format = "%m [page size %p[0]]")
+  @ParameterizedTest(name = "{displayName} [page size {0}]")
+  @CsvSource({"1", "10", "100", "999", "1000", "1001", "2000"})
   public void should_retrieve_all_rows(int pageSize) {
     DriverExecutionProfile profile =
-        sessionRule
+        sessionExtension
             .session()
             .getContext()
             .getConfig()
@@ -120,7 +117,7 @@ public class DefaultReactiveResultSetIT {
         SimpleStatement.builder("SELECT cc, v FROM test_reactive_read WHERE pk = 0")
             .setExecutionProfile(profile)
             .build();
-    ReactiveResultSet rs = sessionRule.session().executeReactive(statement);
+    ReactiveResultSet rs = sessionExtension.session().executeReactive(statement);
     List<ReactiveRow> results = Flowable.fromPublisher(rs).toList().blockingGet();
     assertThat(results.size()).isEqualTo(1000);
     Set<ExecutionInfo> expectedExecInfos = new LinkedHashSet<>();
@@ -158,9 +155,9 @@ public class DefaultReactiveResultSetIT {
             .addPositionalValue(0)
             .addPositionalValue(1)
             .addPositionalValue(2)
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build();
-    ReactiveResultSet rs = sessionRule.session().executeReactive(statement);
+    ReactiveResultSet rs = sessionExtension.session().executeReactive(statement);
     List<ReactiveRow> results = Flowable.fromPublisher(rs).toList().blockingGet();
     assertThat(results).isEmpty();
 
@@ -184,11 +181,11 @@ public class DefaultReactiveResultSetIT {
             .addPositionalValue(0)
             .addPositionalValue(1)
             .addPositionalValue(2)
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build();
     // execute statement for the first time: the insert should succeed and the server should return
     // only one acknowledgement row with just the [applied] column = true
-    ReactiveResultSet rs = sessionRule.session().executeReactive(statement);
+    ReactiveResultSet rs = sessionExtension.session().executeReactive(statement);
     List<ReactiveRow> results = Flowable.fromPublisher(rs).toList().blockingGet();
     assertThat(results).hasSize(1);
     ReactiveRow row = results.get(0);
@@ -210,7 +207,7 @@ public class DefaultReactiveResultSetIT {
 
     // re-execute same statement: server should return one row with data that failed to be inserted,
     // with [applied] = false
-    rs = sessionRule.session().executeReactive(statement);
+    rs = sessionExtension.session().executeReactive(statement);
     results = Flowable.fromPublisher(rs).toList().blockingGet();
     assertThat(results).hasSize(1);
     row = results.get(0);
@@ -237,7 +234,7 @@ public class DefaultReactiveResultSetIT {
   @Test
   public void should_write_batch_cas() {
     BatchStatement batch = createCASBatch();
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     // execute batch for the first time: all inserts should succeed and the server should return
     // only one acknowledgement row with just the [applied] column = true
     ReactiveResultSet rs = session.executeReactive(batch);
@@ -299,9 +296,9 @@ public class DefaultReactiveResultSetIT {
     SimpleStatement insert =
         SimpleStatement.builder(
                 "INSERT INTO test_reactive_write (pk, cc, v) VALUES (0, ?, ?) IF NOT EXISTS")
-            .setExecutionProfile(sessionRule.slowProfile())
+            .setExecutionProfile(sessionExtension.slowProfile())
             .build();
-    PreparedStatement preparedStatement = sessionRule.session().prepare(insert);
+    PreparedStatement preparedStatement = sessionExtension.session().prepare(insert);
     for (int i = 0; i < 10; i++) {
       builder.addStatement(preparedStatement.bind(i, i + 1));
     }
@@ -309,7 +306,7 @@ public class DefaultReactiveResultSetIT {
   }
 
   private static void partiallyDeleteInsertedRows() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(" DELETE FROM test_reactive_write WHERE pk = 0 and cc = 5");
     session.execute(" DELETE FROM test_reactive_write WHERE pk = 0 and cc = 6");
     session.execute(" DELETE FROM test_reactive_write WHERE pk = 0 and cc = 7");

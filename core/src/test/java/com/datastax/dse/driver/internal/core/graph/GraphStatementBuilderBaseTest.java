@@ -25,7 +25,7 @@ import com.datastax.dse.driver.api.core.graph.FluentGraphStatement;
 import com.datastax.dse.driver.api.core.graph.GraphStatementBuilderBase;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import edu.umd.cs.findbugs.annotations.NonNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class GraphStatementBuilderBaseTest {
 

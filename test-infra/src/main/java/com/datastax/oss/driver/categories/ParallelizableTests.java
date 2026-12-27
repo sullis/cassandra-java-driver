@@ -17,11 +17,15 @@
  */
 package com.datastax.oss.driver.categories;
 
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 
 /**
  * Defines a classification of tests that can be run in parallel, namely: tests that use {@link
- * CcmRule} (not {@link CustomCcmRule}), and tests that use Simulacron.
+ * CcmExtension} (not {@link CustomCcmExtension}), and tests that use Simulacron.
  */
-public interface ParallelizableTests {}
+public interface ParallelizableTests {
+
+  /** The JUnit Jupiter {@code @Tag} that marks parallelizable tests. */
+  String TAG = "ParallelizableTests";
+}

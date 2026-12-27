@@ -21,7 +21,7 @@ import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.selectFrom;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SelectGroupByTest {
 

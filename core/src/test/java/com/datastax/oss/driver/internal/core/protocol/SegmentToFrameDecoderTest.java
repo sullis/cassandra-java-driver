@@ -35,8 +35,8 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.Collections;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class SegmentToFrameDecoderTest {
 
@@ -49,7 +49,7 @@ public class SegmentToFrameDecoderTest {
 
   private EmbeddedChannel channel;
 
-  @Before
+  @BeforeEach
   public void setup() {
     channel = new EmbeddedChannel();
     channel.pipeline().addLast(new SegmentToFrameDecoder(FRAME_CODEC, "test"));

@@ -46,41 +46,43 @@ import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.SetEntity;
 import com.datastax.oss.driver.api.mapper.annotations.Update;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ComputedIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static TestMapper mapper;
 
   private static AtomicInteger keyProvider = new AtomicInteger();
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     for (String query :
         ImmutableList.of(
             "CREATE TABLE computed_entity(id int, c_id int, v int, primary key (id, c_id))")) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     mapper = new ComputedIT_TestMapperBuilder(session).build();
@@ -88,7 +90,7 @@ public class ComputedIT {
 
   @Test
   public void should_not_include_computed_values_in_insert() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     ComputedEntity entity = new ComputedEntity(key, 1, 2);
@@ -102,7 +104,7 @@ public class ComputedIT {
 
   @Test
   public void should_return_computed_values_in_select() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     long time = System.currentTimeMillis() - 1000;
@@ -120,7 +122,7 @@ public class ComputedIT {
   @Test
   public void should_not_include_computed_values_in_delete() {
     // should not be the case since delete operates on primary key..
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     ComputedEntity entity = new ComputedEntity(key, 1, 2);
@@ -136,10 +138,10 @@ public class ComputedIT {
 
   @Test
   public void should_not_include_computed_values_in_SetEntity() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement preparedStatement =
         session.prepare("INSERT INTO computed_entity (id, c_id, v) VALUES (?, ?, ?)");
     BoundStatementBuilder builder = preparedStatement.boundStatementBuilder();
@@ -157,14 +159,14 @@ public class ComputedIT {
 
   @Test
   public void should_return_computed_values_in_GetEntity() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     long time = System.currentTimeMillis() - 1000;
     ComputedEntity entity = new ComputedEntity(key, 1, 2);
     computedDao.saveWithTime(entity, 3600, time);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     /*
      * Query with the computed values included.
@@ -198,14 +200,14 @@ public class ComputedIT {
 
   @Test
   public void should_fail_if_alias_does_not_match_cqlName() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     long time = System.currentTimeMillis() - 1000;
     ComputedEntity entity = new ComputedEntity(key, 1, 2);
     computedDao.saveWithTime(entity, 3600, time);
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     /*
      * Query with the computed values included.
@@ -233,7 +235,7 @@ public class ComputedIT {
 
   @Test
   public void should_return_computed_values_in_query() {
-    ComputedDao computedDao = mapper.computedDao(SESSION_RULE.keyspace());
+    ComputedDao computedDao = mapper.computedDao(SESSION_EXTENSION.keyspace());
     int key = keyProvider.incrementAndGet();
 
     long time = System.currentTimeMillis() - 1000;

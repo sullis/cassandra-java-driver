@@ -15,29 +15,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.datastax.oss.driver.api.core.cloud;
+package com.datastax.oss.driver.api.testinfra;
 
-import org.junit.rules.ExternalResource;
-
-public class SniProxyRule extends ExternalResource {
-
-  private final SniProxyServer proxy;
-
-  public SniProxyRule() {
-    proxy = new SniProxyServer();
-  }
-
-  @Override
-  protected void before() {
-    proxy.startProxy();
-  }
-
-  @Override
-  protected void after() {
-    proxy.stopProxy();
-  }
-
-  public SniProxyServer getProxy() {
-    return proxy;
-  }
-}
+/**
+ * A JUnit Jupiter extension that manages a {@link CassandraResource}.
+ *
+ * <p>Pair it with a {@link com.datastax.oss.driver.api.testinfra.session.SessionExtension} that
+ * connects to it, and order them so that the server is started first:
+ *
+ * <pre>{@code
+ * @RegisterExtension @Order(1)
+ * static final CcmExtension CCM = CcmExtension.getInstance();
+ *
+ * @RegisterExtension @Order(2)
+ * static final SessionExtension<CqlSession> SESSION = SessionExtension.builder(CCM).build();
+ * }</pre>
+ */
+public abstract class CassandraResourceExtension extends ExternalResourceExtension
+    implements CassandraResource {}

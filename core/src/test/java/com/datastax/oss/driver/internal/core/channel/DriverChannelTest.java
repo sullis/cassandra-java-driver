@@ -32,8 +32,8 @@ import java.util.AbstractMap;
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.Queue;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -45,7 +45,7 @@ public class DriverChannelTest extends ChannelHandlerTestBase {
 
   @Mock private StreamIdGenerator streamIds;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

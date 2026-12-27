@@ -20,7 +20,7 @@ package com.datastax.dse.driver.api.querybuilder.schema;
 import static com.datastax.dse.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.dse.driver.api.querybuilder.DseSchemaBuilder.alterDseKeyspace;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class AlterDseKeyspaceTest {
 

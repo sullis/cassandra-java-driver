@@ -27,11 +27,10 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.type.codec.ExtraTypeCodecs;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,23 +46,24 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ExtraTypeCodecsIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private enum TableField {
     cql_text("text_value", "text"),
@@ -87,34 +87,34 @@ public class ExtraTypeCodecsIT {
     }
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setupSchema() {
     List<String> fieldDefinitions = new ArrayList<>();
     fieldDefinitions.add("key uuid PRIMARY KEY");
     Stream.of(TableField.values())
         .forEach(
             tf -> {
-              // TODO: Move this check to BackendRequirementRule once JAVA-3069 is resolved.
+              // TODO: Move this check to @BackendRequirement once JAVA-3069 is resolved.
               if (tf == TableField.cql_vector
-                  && CCM_RULE.getCassandraVersion().compareTo(Version.parse("5.0")) < 0) {
+                  && CCM_EXTENSION.getCassandraVersion().compareTo(Version.parse("5.0")) < 0) {
                 // don't add vector type before cassandra version 5.0
                 return;
               }
               fieldDefinitions.add(tf.definition());
             });
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             SimpleStatement.builder(
                     String.format(
                         "CREATE TABLE IF NOT EXISTS extra_type_codecs_it (%s)",
                         String.join(", ", fieldDefinitions)))
-                .setExecutionProfile(SESSION_RULE.slowProfile())
+                .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                 .build());
   }
 
   private <T> void insertAndRead(TableField field, T value, TypeCodec<T> codec) {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     // write value under new key using provided codec
     UUID key = UUID.randomUUID();
 
@@ -158,12 +158,11 @@ public class ExtraTypeCodecsIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "5.0.0")
   @Test
   public void float_to_vector_array() {
-    // @BackRequirement on test methods that use @ClassRule to configure CcmRule require @Rule
-    // BackendRequirementRule included with fix JAVA-3069. Until then we will ignore this test with
-    // an assume.
-    Assume.assumeTrue(
-        "Requires Cassandra 5.0 or greater",
-        CCM_RULE.getCassandraVersion().compareTo(Version.parse("5.0")) >= 0);
+    // The method-level @BackendRequirement above is enforced by CcmExtension; this assumption is
+    // kept as a safeguard.
+    Assumptions.assumeTrue(
+        CCM_EXTENSION.getCassandraVersion().compareTo(Version.parse("5.0")) >= 0,
+        "Requires Cassandra 5.0 or greater");
     insertAndRead(
         TableField.cql_vector,
         new float[] {1.1f, 0f, Float.NaN},

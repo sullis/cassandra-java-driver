@@ -29,38 +29,37 @@ import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.servererrors.ServerError;
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.SerializationHelper;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class SerializationIT {
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void clear() {
-    SIMULACRON_RULE.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
   }
 
   @Test
   public void should_serialize_node() {
     // Given
-    Node node = SESSION_RULE.session().getMetadata().getNodes().values().iterator().next();
+    Node node = SESSION_EXTENSION.session().getMetadata().getNodes().values().iterator().next();
 
     // When
     Node deserializedNode = SerializationHelper.serializeAndDeserialize(node);
@@ -75,9 +74,9 @@ public class SerializationIT {
   @Test
   public void should_serialize_driver_exception() {
     // Given
-    SIMULACRON_RULE.cluster().prime(when("mock query").then(serverError("mock server error")));
+    SIMULACRON_EXTENSION.cluster().prime(when("mock query").then(serverError("mock server error")));
     try {
-      SESSION_RULE.session().execute("mock query");
+      SESSION_EXTENSION.session().execute("mock query");
       fail("Expected a ServerError");
     } catch (ServerError error) {
       assertThat(error.getExecutionInfo()).isNotNull();
@@ -96,10 +95,10 @@ public class SerializationIT {
   @Test
   public void should_serialize_row() {
     // Given
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when("mock query").then(rows().row("t", "mock data").columnTypes("t", "varchar")));
-    Row row = SESSION_RULE.session().execute("mock query").one();
+    Row row = SESSION_EXTENSION.session().execute("mock query").one();
 
     // When
     row = SerializationHelper.serializeAndDeserialize(row);

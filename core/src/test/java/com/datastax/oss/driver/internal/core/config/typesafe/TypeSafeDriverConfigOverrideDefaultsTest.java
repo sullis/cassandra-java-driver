@@ -27,7 +27,7 @@ import com.typesafe.config.Config;
 import com.typesafe.config.ConfigFactory;
 import java.time.Duration;
 import java.util.Map;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** Focuses on {@link TypesafeDriverConfig#overrideDefaults(Map)}. */
 public class TypeSafeDriverConfigOverrideDefaultsTest {

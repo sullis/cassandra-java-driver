@@ -24,8 +24,7 @@ import static org.awaitility.Awaitility.await;
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.config.typesafe.DefaultDriverConfigLoader;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.context.LifecycleListener;
@@ -38,16 +37,16 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class LifecycleListenerIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
   @Test
   public void should_notify_listener_of_init_and_shutdown() {
@@ -69,12 +68,12 @@ public class LifecycleListenerIT {
     assertThat(listener.ready).isFalse();
     assertThat(listener.closed).isFalse();
 
-    SIMULACRON_RULE.cluster().rejectConnections(0, RejectScope.STOP);
+    SIMULACRON_EXTENSION.cluster().rejectConnections(0, RejectScope.STOP);
     try (CqlSession session = newSession(listener)) {
       fail("Expected AllNodesFailedException");
     } catch (AllNodesFailedException ignored) {
     } finally {
-      SIMULACRON_RULE.cluster().acceptConnections();
+      SIMULACRON_EXTENSION.cluster().acceptConnections();
     }
     assertThat(listener.ready).isFalse();
     await().atMost(1, TimeUnit.SECONDS).until(() -> listener.closed);
@@ -83,7 +82,7 @@ public class LifecycleListenerIT {
   private CqlSession newSession(TestLifecycleListener listener) {
     TestContext context = new TestContext(new DefaultDriverConfigLoader(), listener);
     return CompletableFutures.getUninterruptibly(
-        DefaultSession.init(context, SIMULACRON_RULE.getContactPoints(), null));
+        DefaultSession.init(context, SIMULACRON_EXTENSION.getContactPoints(), null));
   }
 
   public static class TestLifecycleListener implements LifecycleListener {

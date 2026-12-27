@@ -31,7 +31,7 @@ import java.util.Collections;
 import java.util.Queue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingDeque;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 // Note: we don't repeat the other tests in Cassandra3SchemaQueriesTest because the logic is
 // shared, this class just validates the query strings.

@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class SliceWriteListenerTest {
 
@@ -31,7 +31,7 @@ public class SliceWriteListenerTest {
 
   private ChannelPromise framePromise, slicePromise1, slicePromise2, slicePromise3;
 
-  @Before
+  @BeforeEach
   public void setup() {
     framePromise = channel.newPromise();
     slicePromise1 = channel.newPromise();

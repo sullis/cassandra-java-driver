@@ -38,20 +38,19 @@ import com.datastax.oss.driver.api.mapper.annotations.Insert;
 import com.datastax.oss.driver.api.mapper.annotations.Mapper;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 // Do not run LWT tests in parallel because they may interfere. Tests operate on the same row.
 @BackendRequirement(
@@ -60,32 +59,36 @@ import org.junit.rules.TestRule;
     description = ">= in WHERE clause not supported in legacy versions")
 public class DeleteIT extends InventoryITBase {
 
-  private static CustomCcmRule CCM_RULE = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private static CustomCcmExtension CCM_EXTENSION = CustomCcmExtension.builder().build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static ProductDao dao;
 
   private static ProductSaleDao saleDao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
-    for (String query : createStatements(CCM_RULE)) {
+    for (String query : createStatements(CCM_EXTENSION)) {
       session.execute(
-          SimpleStatement.builder(query).setExecutionProfile(SESSION_RULE.slowProfile()).build());
+          SimpleStatement.builder(query)
+              .setExecutionProfile(SESSION_EXTENSION.slowProfile())
+              .build());
     }
 
     InventoryMapper inventoryMapper = new DeleteIT_InventoryMapperBuilder(session).build();
-    dao = inventoryMapper.productDao(SESSION_RULE.keyspace());
-    saleDao = inventoryMapper.productSaleDao(SESSION_RULE.keyspace());
+    dao = inventoryMapper.productDao(SESSION_EXTENSION.keyspace());
+    saleDao = inventoryMapper.productSaleDao(SESSION_EXTENSION.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void insertFixtures() {
     dao.save(FLAMETHROWER);
 
@@ -183,7 +186,7 @@ public class DeleteIT extends InventoryITBase {
     assertThat(dao.findById(id)).isNotNull();
 
     BoundStatement bs = dao.deleteIfDescriptionMatchesStatement(id, "foo");
-    ResultSet rs = SESSION_RULE.session().execute(bs);
+    ResultSet rs = SESSION_EXTENSION.session().execute(bs);
     assertThat(rs.wasApplied()).isFalse();
     assertThat(rs.one().getString("description")).isEqualTo(FLAMETHROWER.getDescription());
 
@@ -219,7 +222,9 @@ public class DeleteIT extends InventoryITBase {
   @Test
   public void should_delete_by_partition_key_statement() {
     // should delete FLAMETHROWER_SALE_[1-4]
-    SESSION_RULE.session().execute(saleDao.deleteByIdForDayStatement(FLAMETHROWER.getId(), DATE_1));
+    SESSION_EXTENSION
+        .session()
+        .execute(saleDao.deleteByIdForDayStatement(FLAMETHROWER.getId(), DATE_1));
     assertThat(saleDao.all().all()).containsOnly(FLAMETHROWER_SALE_5, MP3_DOWNLOAD_SALE_1);
   }
 
@@ -234,7 +239,7 @@ public class DeleteIT extends InventoryITBase {
   @Test
   public void should_delete_by_partition_key_and_partial_clustering_statement() {
     // should delete FLAMETHROWER_SALE_{1,3,4]
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(saleDao.deleteByIdForCustomerStatement(FLAMETHROWER.getId(), DATE_1, 1));
     assertThat(saleDao.all().all())
@@ -258,7 +263,7 @@ public class DeleteIT extends InventoryITBase {
   @Test
   public void should_delete_by_primary_key_sales_statement() {
     // should delete FLAMETHROWER_SALE_2
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             saleDao.deleteByIdForCustomerAtTimeStatement(
@@ -295,7 +300,7 @@ public class DeleteIT extends InventoryITBase {
     BoundStatement bs =
         saleDao.deleteIfPriceMatchesStatement(
             FLAMETHROWER.getId(), DATE_1, 2, FLAMETHROWER_SALE_2.getTs(), 250.0);
-    ResultSet result = SESSION_RULE.session().execute(bs);
+    ResultSet result = SESSION_EXTENSION.session().execute(bs);
 
     assertThat(result.wasApplied()).isFalse();
     Row row = result.one();
@@ -305,7 +310,7 @@ public class DeleteIT extends InventoryITBase {
     bs =
         saleDao.deleteIfPriceMatchesStatement(
             FLAMETHROWER.getId(), DATE_1, 2, FLAMETHROWER_SALE_2.getTs(), 500.0);
-    result = SESSION_RULE.session().execute(bs);
+    result = SESSION_EXTENSION.session().execute(bs);
 
     assertThat(result.wasApplied()).isTrue();
   }
@@ -337,7 +342,7 @@ public class DeleteIT extends InventoryITBase {
   @Test
   public void should_delete_within_time_range_statement() {
     // should delete FLAMETHROWER_SALE_{1,3}, but not 4 because range ends before
-    SESSION_RULE
+    SESSION_EXTENSION
         .session()
         .execute(
             saleDao.deleteInTimeRangeStatement(
@@ -375,7 +380,7 @@ public class DeleteIT extends InventoryITBase {
     BoundStatement bs =
         saleDao.deleteCustomWhereCustomIfStatement(
             2, FLAMETHROWER.getId(), DATE_1, FLAMETHROWER_SALE_2.getTs(), 250.0);
-    ResultSet result = SESSION_RULE.session().execute(bs);
+    ResultSet result = SESSION_EXTENSION.session().execute(bs);
 
     assertThat(result.wasApplied()).isFalse();
     Row row = result.one();
@@ -385,7 +390,7 @@ public class DeleteIT extends InventoryITBase {
     bs =
         saleDao.deleteCustomWhereCustomIfStatement(
             2, FLAMETHROWER.getId(), DATE_1, FLAMETHROWER_SALE_2.getTs(), 500.0);
-    result = SESSION_RULE.session().execute(bs);
+    result = SESSION_EXTENSION.session().execute(bs);
 
     assertThat(result.wasApplied()).isTrue();
   }

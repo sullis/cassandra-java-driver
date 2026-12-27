@@ -51,9 +51,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -70,7 +70,7 @@ public class NodeStateManagerTest {
   private EventBus eventBus;
   private DefaultEventLoopGroup adminEventLoopGroup;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -103,7 +103,7 @@ public class NodeStateManagerTest {
     when(context.getMetadataManager()).thenReturn(metadataManager);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     adminEventLoopGroup.shutdownGracefully(100, 200, TimeUnit.MILLISECONDS);
   }

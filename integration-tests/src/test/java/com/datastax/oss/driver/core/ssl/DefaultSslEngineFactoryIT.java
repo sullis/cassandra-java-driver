@@ -17,23 +17,27 @@
  */
 package com.datastax.oss.driver.core.ssl;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.context.DriverContext;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.assertions.Assertions;
 import com.datastax.oss.driver.internal.core.ssl.DefaultSslEngineFactory;
 import java.net.InetSocketAddress;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class DefaultSslEngineFactoryIT {
 
-  @ClassRule public static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().withSsl().build();
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withSsl().build();
 
   @Test
   public void should_connect_with_ssl() {
@@ -49,47 +53,63 @@ public class DefaultSslEngineFactoryIT {
                 CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
             .build();
 
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       session.execute("select * from system.local");
     }
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_if_hostname_validation_enabled_and_hostname_does_not_match() {
-    // should not succeed as certificate does not have a CN that would match hostname,
-    // (unless hostname is node1).
-    DriverConfigLoader loader =
-        SessionUtils.configLoaderBuilder()
-            .withClass(DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS, DefaultSslEngineFactory.class)
-            .withString(
-                DefaultDriverOption.SSL_TRUSTSTORE_PATH,
-                CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_FILE.getAbsolutePath())
-            .withString(
-                DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
-                CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
-            .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              // should not succeed as certificate does not have a CN that would match hostname,
+              // (unless hostname is node1).
+              DriverConfigLoader loader =
+                  SessionUtils.configLoaderBuilder()
+                      .withClass(
+                          DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS,
+                          DefaultSslEngineFactory.class)
+                      .withString(
+                          DefaultDriverOption.SSL_TRUSTSTORE_PATH,
+                          CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_FILE.getAbsolutePath())
+                      .withString(
+                          DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
+                          CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
+                      .build();
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_if_truststore_not_provided() {
-    DriverConfigLoader loader =
-        SessionUtils.configLoaderBuilder()
-            .withClass(DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS, DefaultSslEngineFactory.class)
-            .withBoolean(DefaultDriverOption.SSL_HOSTNAME_VALIDATION, false)
-            .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              DriverConfigLoader loader =
+                  SessionUtils.configLoaderBuilder()
+                      .withClass(
+                          DefaultDriverOption.SSL_ENGINE_FACTORY_CLASS,
+                          DefaultSslEngineFactory.class)
+                      .withBoolean(DefaultDriverOption.SSL_HOSTNAME_VALIDATION, false)
+                      .build();
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_if_not_using_ssl() {
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
   public static class InstrumentedSslEngineFactory extends DefaultSslEngineFactory {
@@ -127,7 +147,7 @@ public class DefaultSslEngineFactoryIT {
                 DefaultDriverOption.SSL_TRUSTSTORE_PASSWORD,
                 CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       InstrumentedSslEngineFactory ssl =
           (InstrumentedSslEngineFactory) session.getContext().getSslEngineFactory().get();
       Assertions.assertThat(ssl.countReverseLookups).isGreaterThan(0);
@@ -147,7 +167,7 @@ public class DefaultSslEngineFactoryIT {
                 CcmBridge.DEFAULT_CLIENT_TRUSTSTORE_PASSWORD)
             .withBoolean(DefaultDriverOption.SSL_ALLOW_DNS_REVERSE_LOOKUP_SAN, false)
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       InstrumentedSslEngineFactory ssl =
           (InstrumentedSslEngineFactory) session.getContext().getSslEngineFactory().get();
       Assertions.assertThat(ssl.countReverseLookups).isEqualTo(0);

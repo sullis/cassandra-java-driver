@@ -30,22 +30,22 @@ import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.cql.Statement;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.time.Duration;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Note: at the time of writing, this test exercises features of an unreleased Cassandra version. To
@@ -55,47 +55,52 @@ import org.junit.rules.TestRule;
  *   -Dccm.version=4.0.0 -Dccm.directory=/path/to/cassandra -Ddatastax-java-driver.advanced.protocol.version=V5
  * </pre>
  */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PerRequestKeyspaceIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  public String testName;
 
-  @Rule public TestName nameRule = new TestName();
-
-  @Before
-  public void setupSchema() {
+  @BeforeEach
+  public void setupSchema(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.testName = testMethod.get().getName();
+    }
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          sessionRule
-              .session()
-              .execute(
-                  SimpleStatement.builder(
-                          "CREATE TABLE IF NOT EXISTS foo (k text, cc int, v int, PRIMARY KEY(k, cc))")
-                      .setExecutionProfile(sessionRule.slowProfile())
-                      .build());
-        });
+        () ->
+            sessionExtension
+                .session()
+                .execute(
+                    SimpleStatement.builder(
+                            "CREATE TABLE IF NOT EXISTS foo (k text, cc int, v int, PRIMARY KEY(k, cc))")
+                        .setExecutionProfile(sessionExtension.slowProfile())
+                        .build()));
   }
 
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.2")
   public void should_reject_simple_statement_with_keyspace_in_protocol_v4() {
     should_reject_statement_with_keyspace_in_protocol_v4(
-        SimpleStatement.newInstance("SELECT * FROM foo").setKeyspace(sessionRule.keyspace()));
+        SimpleStatement.newInstance("SELECT * FROM foo").setKeyspace(sessionExtension.keyspace()));
   }
 
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.2")
   public void should_reject_batch_statement_with_explicit_keyspace_in_protocol_v4() {
     SimpleStatement statementWithoutKeyspace =
-        SimpleStatement.newInstance(
-            "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", nameRule.getMethodName(), 1, 1);
+        SimpleStatement.newInstance("INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 1, 1);
     should_reject_statement_with_keyspace_in_protocol_v4(
         BatchStatement.builder(DefaultBatchType.LOGGED)
-            .setKeyspace(sessionRule.keyspace())
+            .setKeyspace(sessionExtension.keyspace())
             .addStatement(statementWithoutKeyspace)
             .build());
   }
@@ -104,9 +109,8 @@ public class PerRequestKeyspaceIT {
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.2")
   public void should_reject_batch_statement_with_inferred_keyspace_in_protocol_v4() {
     SimpleStatement statementWithKeyspace =
-        SimpleStatement.newInstance(
-                "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", nameRule.getMethodName(), 1, 1)
-            .setKeyspace(sessionRule.keyspace());
+        SimpleStatement.newInstance("INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 1, 1)
+            .setKeyspace(sessionExtension.keyspace());
     should_reject_statement_with_keyspace_in_protocol_v4(
         BatchStatement.builder(DefaultBatchType.LOGGED)
             .addStatement(statementWithKeyspace)
@@ -118,7 +122,7 @@ public class PerRequestKeyspaceIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.PROTOCOL_VERSION, "V4")
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       Throwable t = catchThrowable(() -> session.execute(statement));
       assertThat(t)
           .isInstanceOf(IllegalArgumentException.class)
@@ -129,17 +133,15 @@ public class PerRequestKeyspaceIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_execute_simple_statement_with_keyspace() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
-        SimpleStatement.newInstance(
-                "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", nameRule.getMethodName(), 1, 1)
-            .setKeyspace(sessionRule.keyspace()));
+        SimpleStatement.newInstance("INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 1, 1)
+            .setKeyspace(sessionExtension.keyspace()));
     Row row =
         session
             .execute(
-                SimpleStatement.newInstance(
-                        "SELECT v FROM foo WHERE k = ? AND cc = 1", nameRule.getMethodName())
-                    .setKeyspace(sessionRule.keyspace()))
+                SimpleStatement.newInstance("SELECT v FROM foo WHERE k = ? AND cc = 1", testName)
+                    .setKeyspace(sessionExtension.keyspace()))
             .one();
     assertThat(row.getInt(0)).isEqualTo(1);
   }
@@ -147,23 +149,22 @@ public class PerRequestKeyspaceIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_execute_batch_with_explicit_keyspace() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         BatchStatement.builder(DefaultBatchType.LOGGED)
-            .setKeyspace(sessionRule.keyspace())
+            .setKeyspace(sessionExtension.keyspace())
             .addStatements(
                 SimpleStatement.newInstance(
-                    "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", nameRule.getMethodName(), 1, 1),
+                    "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 1, 1),
                 SimpleStatement.newInstance(
-                    "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", nameRule.getMethodName(), 2, 2))
+                    "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 2, 2))
             .build());
 
     Row row =
         session
             .execute(
-                SimpleStatement.newInstance(
-                        "SELECT v FROM foo WHERE k = ? AND cc = 1", nameRule.getMethodName())
-                    .setKeyspace(sessionRule.keyspace()))
+                SimpleStatement.newInstance("SELECT v FROM foo WHERE k = ? AND cc = 1", testName)
+                    .setKeyspace(sessionExtension.keyspace()))
             .one();
     assertThat(row.getInt(0)).isEqualTo(1);
   }
@@ -171,31 +172,24 @@ public class PerRequestKeyspaceIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_execute_batch_with_inferred_keyspace() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.execute(
         BatchStatement.builder(DefaultBatchType.LOGGED)
-            .setKeyspace(sessionRule.keyspace())
+            .setKeyspace(sessionExtension.keyspace())
             .addStatements(
                 SimpleStatement.newInstance(
-                        "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)",
-                        nameRule.getMethodName(),
-                        1,
-                        1)
-                    .setKeyspace(sessionRule.keyspace()),
+                        "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 1, 1)
+                    .setKeyspace(sessionExtension.keyspace()),
                 SimpleStatement.newInstance(
-                        "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)",
-                        nameRule.getMethodName(),
-                        2,
-                        2)
-                    .setKeyspace(sessionRule.keyspace()))
+                        "INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)", testName, 2, 2)
+                    .setKeyspace(sessionExtension.keyspace()))
             .build());
 
     Row row =
         session
             .execute(
-                SimpleStatement.newInstance(
-                        "SELECT v FROM foo WHERE k = ? AND cc = 1", nameRule.getMethodName())
-                    .setKeyspace(sessionRule.keyspace()))
+                SimpleStatement.newInstance("SELECT v FROM foo WHERE k = ? AND cc = 1", testName)
+                    .setKeyspace(sessionExtension.keyspace()))
             .one();
     assertThat(row.getInt(0)).isEqualTo(1);
   }
@@ -203,19 +197,18 @@ public class PerRequestKeyspaceIT {
   @Test
   @BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "4.0")
   public void should_prepare_statement_with_keyspace() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     PreparedStatement prepared =
         session.prepare(
             SimpleStatement.newInstance("INSERT INTO foo (k, cc, v) VALUES (?, ?, ?)")
-                .setKeyspace(sessionRule.keyspace()));
-    session.execute(prepared.bind(nameRule.getMethodName(), 1, 1));
+                .setKeyspace(sessionExtension.keyspace()));
+    session.execute(prepared.bind(testName, 1, 1));
 
     Row row =
         session
             .execute(
-                SimpleStatement.newInstance(
-                        "SELECT v FROM foo WHERE k = ? AND cc = 1", nameRule.getMethodName())
-                    .setKeyspace(sessionRule.keyspace()))
+                SimpleStatement.newInstance("SELECT v FROM foo WHERE k = ? AND cc = 1", testName)
+                    .setKeyspace(sessionExtension.keyspace()))
             .one();
     assertThat(row.getInt(0)).isEqualTo(1);
   }
@@ -226,22 +219,23 @@ public class PerRequestKeyspaceIT {
     // Create a separate session because we don't want it to have a default keyspace
     SchemaChangeSynchronizer.withLock(
         () -> {
-          try (CqlSession session = SessionUtils.newSession(ccmRule)) {
+          try (CqlSession session = SessionUtils.newSession(ccmExtension)) {
             executeDdl(
                 session,
                 String.format(
                     "CREATE TABLE IF NOT EXISTS %s.bar (k int primary key)",
-                    sessionRule.keyspace()));
+                    sessionExtension.keyspace()));
             PreparedStatement pst =
                 session.prepare(
                     SimpleStatement.newInstance("SELECT * FROM bar WHERE k=?")
-                        .setKeyspace(sessionRule.keyspace()));
+                        .setKeyspace(sessionExtension.keyspace()));
 
             // Drop and re-create the table to invalidate the prepared statement server side
-            executeDdl(session, String.format("DROP TABLE %s.bar", sessionRule.keyspace()));
+            executeDdl(session, String.format("DROP TABLE %s.bar", sessionExtension.keyspace()));
             executeDdl(
                 session,
-                String.format("CREATE TABLE %s.bar (k int primary key)", sessionRule.keyspace()));
+                String.format(
+                    "CREATE TABLE %s.bar (k int primary key)", sessionExtension.keyspace()));
             assertThat(preparedStatementExistsOnServer(session, pst.getId())).isFalse();
 
             // This will re-prepare on the fly

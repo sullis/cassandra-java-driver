@@ -28,6 +28,13 @@ The integration tests in `src/tests` interrogate the application bundle services
 and check that they can operate normally. They exercise different provisioning
 configurations to ensure that the driver is usable in most cases.
 
+Each test class starts an embedded OSGi framework (Apache Felix), with the
+`OsgiContainerExtension` JUnit Jupiter extension, and installs the bundles of
+its configuration: driver modules from their `target/classes` directories, and
+third-party bundles from `target/osgi-bundles`, where the build copies them. 
+The checks in the `checks` package run inside the framework, against the
+application's `MailboxService`.
+
 ## Running the tests
 
 In order to run the OSGi tests, all other driver modules must have been 
@@ -54,14 +61,12 @@ You can pass the following system properties to your tests:
 
 1. `ccm.version`: the CCM version to use
 2. `ccm.distribution`: choose target backend type (e.g. DSE, HCD)
-3. `osgi.debug`: whether to enable remote debugging of the OSGi container (see
-   below).
    
 ## Debugging OSGi tests
 
-First, you can enable DEBUG logs for the Pax Exam framework by editing the
-`src/tests/resources/logback-test.xml` file.
+The OSGi framework runs in the test JVM, so you can debug the tests like any
+other test, for example with `-Dmaven.failsafe.debug`, which waits for a remote
+debugger on port 5005.
 
-Alternatively, you can debug the remote OSGi container by passing the system 
-property `-Dosgi.debug=true`. In this case the framework will prompt for a
-remote debugger on port 5005.
+You can also enable DEBUG logs for the driver by editing the
+`src/tests/resources/logback-test.xml` file.

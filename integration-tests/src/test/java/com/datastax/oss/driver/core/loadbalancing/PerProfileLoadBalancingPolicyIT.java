@@ -30,30 +30,32 @@ import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.loadbalancing.LoadBalancingPolicy;
 import com.datastax.oss.driver.api.core.loadbalancing.NodeDistance;
 import com.datastax.oss.driver.api.core.metadata.Node;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.util.Objects;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class PerProfileLoadBalancingPolicyIT {
 
   // 3 2-node DCs
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(2, 2, 2));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(2, 2, 2));
 
   // default lb policy should consider dc1 local, profile1 dc3, profile2 empty.
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withString(DefaultDriverOption.LOAD_BALANCING_LOCAL_DATACENTER, "dc1")
@@ -64,21 +66,18 @@ public class PerProfileLoadBalancingPolicyIT {
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
   private static String QUERY_STRING = "select * from foo";
   private static final SimpleStatement QUERY = SimpleStatement.newInstance(QUERY_STRING);
 
-  @Before
+  @BeforeEach
   public void clear() {
-    SIMULACRON_RULE.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     // sanity checks
-    DriverContext context = SESSION_RULE.session().getContext();
+    DriverContext context = SESSION_EXTENSION.session().getContext();
     DriverConfig config = context.getConfig();
     assertThat(config.getProfiles()).containsKeys("profile1", "profile2");
 
@@ -93,7 +92,7 @@ public class PerProfileLoadBalancingPolicyIT {
 
     assertThat(defaultPolicy).isSameAs(policy2).isNotSameAs(policy1);
 
-    for (Node node : SESSION_RULE.session().getMetadata().getNodes().values()) {
+    for (Node node : SESSION_EXTENSION.session().getMetadata().getNodes().values()) {
       // if node is in dc2 it should be ignored, otherwise (dc1, dc3) it should be local.
       NodeDistance expectedDistance =
           Objects.equals(node.getDatacenter(), "dc2") ? NodeDistance.IGNORED : NodeDistance.LOCAL;
@@ -106,7 +105,7 @@ public class PerProfileLoadBalancingPolicyIT {
     // Since profile1 uses dc3 as localDC, only those nodes should receive these queries.
     Statement<?> statement = QUERY.setExecutionProfileName("profile1");
     for (int i = 0; i < 10; i++) {
-      ResultSet result = SESSION_RULE.session().execute(statement);
+      ResultSet result = SESSION_EXTENSION.session().execute(statement);
       Node coordinator = result.getExecutionInfo().getCoordinator();
       assertThat(coordinator).isNotNull();
       assertThat(coordinator.getDatacenter()).isEqualTo("dc3");
@@ -122,7 +121,7 @@ public class PerProfileLoadBalancingPolicyIT {
     // Since profile2 does not define an lbp config, it should use default which uses dc1.
     Statement<?> statement = QUERY.setExecutionProfileName("profile2");
     for (int i = 0; i < 10; i++) {
-      ResultSet result = SESSION_RULE.session().execute(statement);
+      ResultSet result = SESSION_EXTENSION.session().execute(statement);
       Node coordinator = result.getExecutionInfo().getCoordinator();
       assertThat(coordinator).isNotNull();
       assertThat(coordinator.getDatacenter()).isEqualTo("dc1");
@@ -136,7 +135,7 @@ public class PerProfileLoadBalancingPolicyIT {
   private void assertQueryInDc(int dc, int expectedPerNode) {
     for (int i = 0; i < 2; i++) {
       assertThat(
-              SIMULACRON_RULE.cluster().dc(dc).node(i).getLogs().getQueryLogs().stream()
+              SIMULACRON_EXTENSION.cluster().dc(dc).node(i).getLogs().getQueryLogs().stream()
                   .filter(l -> l.getQuery().equals(QUERY_STRING)))
           .as("Expected query count to be %d for dc %d", 5, i)
           .hasSize(expectedPerNode);

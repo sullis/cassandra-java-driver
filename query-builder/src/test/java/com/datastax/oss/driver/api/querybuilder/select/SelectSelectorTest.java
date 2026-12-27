@@ -21,6 +21,7 @@ import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.raw;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.selectFrom;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.data.CqlVector;
 import com.datastax.oss.driver.api.core.type.DataTypes;
@@ -28,7 +29,7 @@ import com.datastax.oss.driver.api.core.type.codec.CodecNotFoundException;
 import com.datastax.oss.driver.api.querybuilder.CharsetCodec;
 import com.datastax.oss.driver.shaded.guava.common.base.Charsets;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SelectSelectorTest {
 
@@ -48,9 +49,11 @@ public class SelectSelectorTest {
     assertThat(selectFrom("foo").column("bar").column("baz").all()).hasCql("SELECT * FROM foo");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_selector_list_contains_star_selector() {
-    selectFrom("foo").selectors(Selector.column("bar"), Selector.all(), raw("baz"));
+    assertThatThrownBy(
+            () -> selectFrom("foo").selectors(Selector.column("bar"), Selector.all(), raw("baz")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -133,11 +136,16 @@ public class SelectSelectorTest {
         .hasCql("SELECT (a,b,c) FROM foo");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_collection_selector_contains_aliases() {
-    selectFrom("foo")
-        .listOf(
-            Selector.column("a"), Selector.column("b").as("FORBIDDEN_HERE"), Selector.column("c"));
+    assertThatThrownBy(
+            () ->
+                selectFrom("foo")
+                    .listOf(
+                        Selector.column("a"),
+                        Selector.column("b").as("FORBIDDEN_HERE"),
+                        Selector.column("c")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -164,15 +172,18 @@ public class SelectSelectorTest {
         .hasCql("SELECT (map<text,int>){k1:v1,k2:v2} FROM foo");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_map_selector_contains_aliases() {
-    selectFrom("foo")
-        .mapOf(
-            ImmutableMap.of(
-                Selector.column("k1"),
-                Selector.column("v1").as("FORBIDDEN_HERE"),
-                Selector.column("k2"),
-                Selector.column("v2")));
+    assertThatThrownBy(
+            () ->
+                selectFrom("foo")
+                    .mapOf(
+                        ImmutableMap.of(
+                            Selector.column("k1"),
+                            Selector.column("v1").as("FORBIDDEN_HERE"),
+                            Selector.column("k2"),
+                            Selector.column("v2"))))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -218,9 +229,10 @@ public class SelectSelectorTest {
     assertThat(selectFrom("foo").literal(null)).hasCql("SELECT NULL FROM foo");
   }
 
-  @Test(expected = CodecNotFoundException.class)
+  @Test
   public void should_fail_when_no_codec_for_literal() {
-    selectFrom("foo").literal(Charsets.UTF_8);
+    assertThatThrownBy(() -> selectFrom("foo").literal(Charsets.UTF_8))
+        .isInstanceOf(CodecNotFoundException.class);
   }
 
   @Test
@@ -282,14 +294,15 @@ public class SelectSelectorTest {
         .hasCql("SELECT bar AS c1,baz AS c2 FROM foo");
   }
 
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void should_fail_to_alias_star_selector() {
-    selectFrom("foo").all().as("allthethings");
+    assertThatThrownBy(() -> selectFrom("foo").all().as("allthethings"))
+        .isInstanceOf(IllegalStateException.class);
   }
 
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void should_fail_to_alias_if_no_selector_yet() {
-    selectFrom("foo").as("bar");
+    assertThatThrownBy(() -> selectFrom("foo").as("bar")).isInstanceOf(IllegalStateException.class);
   }
 
   @Test

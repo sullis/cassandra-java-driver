@@ -21,7 +21,7 @@ import static com.datastax.oss.driver.api.querybuilder.Assertions.assertThat;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.bindMarker;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.insertInto;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class JsonInsertTest {
 

@@ -32,7 +32,6 @@ import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
 import com.datastax.oss.driver.api.core.metrics.Metrics;
-import com.tngtech.java.junit.dataprovider.DataProvider;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -81,7 +80,6 @@ public abstract class ContinuousPagingITBase {
     }
   }
 
-  @DataProvider(format = "%m[%p[0]]")
   public static Object[][] pagingOptions() {
     return new Object[][] {
       // exact # of rows.

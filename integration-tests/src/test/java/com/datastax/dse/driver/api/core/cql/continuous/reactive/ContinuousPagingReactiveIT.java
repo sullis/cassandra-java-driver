@@ -29,39 +29,38 @@ import com.datastax.oss.driver.api.core.cql.ColumnDefinitions;
 import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.metrics.DefaultNodeMetric;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.reactivex.Flowable;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @BackendRequirement(
     type = BackendType.DSE,
     minInclusive = "5.1.0",
     description = "Continuous paging is only available from 5.1.0 onwards")
-@Category(ParallelizableTests.class)
-@RunWith(DataProviderRunner.class)
+@Tag("ParallelizableTests")
 public class ContinuousPagingReactiveIT extends ContinuousPagingITBase {
 
-  private static CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withStringList(
@@ -73,17 +72,15 @@ public class ContinuousPagingReactiveIT extends ContinuousPagingITBase {
                   .build())
           .build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
-    initialize(sessionRule.session(), sessionRule.slowProfile());
+    initialize(sessionExtension.session(), sessionExtension.slowProfile());
   }
 
-  @Test
-  @UseDataProvider("pagingOptions")
+  @ParameterizedTest
+  @MethodSource("pagingOptions")
   public void should_execute_reactively(Options options) {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     DriverExecutionProfile profile = options.asProfile(session);
     ContinuousReactiveResultSet rs =

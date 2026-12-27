@@ -18,11 +18,12 @@
 package com.datastax.dse.driver.internal.core.data.geometry;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.dse.driver.api.core.data.geometry.LineString;
 import com.datastax.dse.driver.api.core.data.geometry.Point;
 import com.datastax.dse.driver.api.core.data.geometry.Polygon;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DistanceTest {
 
@@ -42,9 +43,10 @@ public class DistanceTest {
     assertThat(Distance.fromWellKnownText("distance((1.1 2.2) 7.0)")).isEqualTo(distance);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_well_known_text() {
-    Distance.fromWellKnownText("dist((1.1 2.2) 3.3)");
+    assertThatThrownBy(() -> Distance.fromWellKnownText("dist((1.1 2.2) 3.3)"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -109,19 +111,22 @@ public class DistanceTest {
     assertThat(distance.contains(polygon)).isFalse();
   }
 
-  @Test(expected = UnsupportedOperationException.class)
+  @Test
   public void should_fail_to_convert_to_ogc() {
-    distance.getOgcGeometry();
+    assertThatThrownBy(() -> distance.getOgcGeometry())
+        .isInstanceOf(UnsupportedOperationException.class);
   }
 
-  @Test(expected = UnsupportedOperationException.class)
+  @Test
   public void should_fail_to_convert_to_wkb() {
-    distance.asWellKnownBinary();
+    assertThatThrownBy(() -> distance.asWellKnownBinary())
+        .isInstanceOf(UnsupportedOperationException.class);
   }
 
-  @Test(expected = UnsupportedOperationException.class)
+  @Test
   public void should_fail_to_convert_to_geo_json() {
-    distance.asGeoJson();
+    assertThatThrownBy(() -> distance.asGeoJson())
+        .isInstanceOf(UnsupportedOperationException.class);
   }
 
   @Test

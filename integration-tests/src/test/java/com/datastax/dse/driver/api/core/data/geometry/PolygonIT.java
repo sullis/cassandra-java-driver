@@ -24,26 +24,28 @@ import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.UUID;
 import org.assertj.core.util.Lists;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(type = BackendType.DSE, minInclusive = "5.0")
 public class PolygonIT extends GeometryIT<Polygon> {
 
-  private static CcmRule ccm = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccm = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccm).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccm).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccm).build();
 
   private static final String POLYGON_TYPE = "PolygonType";
 
@@ -83,12 +85,12 @@ public class PolygonIT extends GeometryIT<Polygon> {
     super(
         Lists.newArrayList(squareInMinDomain, complexPolygon, triangle),
         Polygon.class,
-        sessionRule);
+        sessionExtension);
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void initialize() {
-    onTestContextInitialized(POLYGON_TYPE, sessionRule);
+    onTestContextInitialized(POLYGON_TYPE, sessionExtension);
   }
 
   /**
@@ -101,7 +103,7 @@ public class PolygonIT extends GeometryIT<Polygon> {
   public void should_insert_and_retrieve_empty_polygon() {
     Polygon empty = Polygon.builder().build();
     UUID key = Uuids.random();
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder("INSERT INTO tbl (k, g) VALUES (?, ?)")
@@ -109,7 +111,7 @@ public class PolygonIT extends GeometryIT<Polygon> {
                 .build());
 
     ResultSet result =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder("SELECT g from tbl where k=?")

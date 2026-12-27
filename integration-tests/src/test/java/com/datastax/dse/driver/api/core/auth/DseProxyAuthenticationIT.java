@@ -35,10 +35,10 @@ import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.auth.PlainTextAuthProvider;
 import java.util.List;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -47,15 +47,15 @@ import org.junit.Test;
 public class DseProxyAuthenticationIT {
   private static String bobPrincipal;
   private static String charliePrincipal;
-  @ClassRule public static EmbeddedAdsRule ads = new EmbeddedAdsRule();
+  @RegisterExtension public static EmbeddedAdsExtension ads = new EmbeddedAdsExtension();
 
-  @BeforeClass
+  @BeforeAll
   public static void addUsers() {
     bobPrincipal = ads.addUserAndCreateKeyTab("bob", "fakePasswordForBob");
     charliePrincipal = ads.addUserAndCreateKeyTab("charlie", "fakePasswordForCharlie");
   }
 
-  @Before
+  @BeforeEach
   public void setupRoles() {
 
     SchemaChangeSynchronizer.withLock(

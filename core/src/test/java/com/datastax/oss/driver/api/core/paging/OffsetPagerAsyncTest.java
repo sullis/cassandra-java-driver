@@ -23,9 +23,9 @@ import com.datastax.oss.driver.api.core.paging.OffsetPager.Page;
 import com.datastax.oss.driver.internal.core.MockAsyncPagingIterable;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class OffsetPagerAsyncTest extends OffsetPagerTestBase {
 
@@ -40,8 +40,8 @@ public class OffsetPagerAsyncTest extends OffsetPagerTestBase {
   /**
    * Covers the corner case where the server sends back an empty frame at the end of the result set.
    */
-  @Test
-  @UseDataProvider("fetchSizes")
+  @ParameterizedTest
+  @MethodSource("fetchSizes")
   public void should_return_last_page_when_result_finishes_with_empty_frame(int fetchSize) {
     MockAsyncPagingIterable<String> iterable =
         new MockAsyncPagingIterable<>(ImmutableList.of("a", "b", "c"), fetchSize, true);

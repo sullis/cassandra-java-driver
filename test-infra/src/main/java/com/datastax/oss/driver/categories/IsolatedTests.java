@@ -22,4 +22,8 @@ package com.datastax.oss.driver.categories;
  *
  * <p>This is generally because they need to set system properties.
  */
-public interface IsolatedTests {}
+public interface IsolatedTests {
+
+  /** The JUnit Jupiter {@code @Tag} that marks isolated tests. */
+  String TAG = "IsolatedTests";
+}

@@ -33,12 +33,11 @@ import com.datastax.oss.driver.api.core.metadata.schema.ColumnMetadata;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
 import com.datastax.oss.driver.api.core.metadata.schema.TableMetadata;
 import com.datastax.oss.driver.api.core.type.DataTypes;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -46,29 +45,31 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import org.junit.AssumptionViolatedException;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.opentest4j.TestAbortedException;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class SchemaIT {
 
   private static final Version DSE_MIN_VIRTUAL_TABLES =
       Objects.requireNonNull(Version.parse("6.7.0"));
 
-  private final CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private final CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private final SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private final SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   @Test
   public void should_not_expose_system_and_test_keyspace() {
     Map<CqlIdentifier, KeyspaceMetadata> keyspaces =
-        sessionRule.session().getMetadata().getKeyspaces();
+        sessionExtension.session().getMetadata().getKeyspaces();
     assertThat(keyspaces)
         .doesNotContainKeys(
             // Don't test exhaustively because system keyspaces depend on the Cassandra version, and
@@ -79,8 +80,8 @@ public class SchemaIT {
   @Test
   public void should_expose_test_keyspace() {
     Map<CqlIdentifier, KeyspaceMetadata> keyspaces =
-        sessionRule.session().getMetadata().getKeyspaces();
-    assertThat(keyspaces).containsKey(sessionRule.keyspace());
+        sessionExtension.session().getMetadata().getKeyspaces();
+    assertThat(keyspaces).containsKey(sessionExtension.keyspace());
   }
 
   @Test
@@ -89,16 +90,18 @@ public class SchemaIT {
         SessionUtils.configLoaderBuilder()
             .withStringList(
                 DefaultDriverOption.METADATA_SCHEMA_REFRESHED_KEYSPACES,
-                Collections.singletonList(sessionRule.keyspace().asInternal()))
+                Collections.singletonList(sessionExtension.keyspace().asInternal()))
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
 
-      assertThat(session.getMetadata().getKeyspaces()).containsOnlyKeys(sessionRule.keyspace());
+      assertThat(session.getMetadata().getKeyspaces())
+          .containsOnlyKeys(sessionExtension.keyspace());
 
       CqlIdentifier otherKeyspace = SessionUtils.uniqueKeyspaceId();
       SessionUtils.createKeyspace(session, otherKeyspace);
 
-      assertThat(session.getMetadata().getKeyspaces()).containsOnlyKeys(sessionRule.keyspace());
+      assertThat(session.getMetadata().getKeyspaces())
+          .containsOnlyKeys(sessionExtension.keyspace());
     }
   }
 
@@ -108,7 +111,7 @@ public class SchemaIT {
         SessionUtils.configLoaderBuilder()
             .withBoolean(DefaultDriverOption.METADATA_SCHEMA_ENABLED, false)
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
 
       assertThat(session.isSchemaMetadataEnabled()).isFalse();
       assertThat(session.getMetadata().getKeyspaces()).isEmpty();
@@ -121,7 +124,7 @@ public class SchemaIT {
         SessionUtils.configLoaderBuilder()
             .withBoolean(DefaultDriverOption.METADATA_SCHEMA_ENABLED, false)
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
 
       assertThat(session.isSchemaMetadataEnabled()).isFalse();
       assertThat(session.getMetadata().getKeyspaces()).isEmpty();
@@ -133,7 +136,7 @@ public class SchemaIT {
           .pollInterval(500, TimeUnit.MILLISECONDS)
           .atMost(60, TimeUnit.SECONDS)
           .untilAsserted(() -> assertThat(session.getMetadata().getKeyspaces()).isNotEmpty());
-      assertThat(session.getMetadata().getKeyspaces()).containsKey(sessionRule.keyspace());
+      assertThat(session.getMetadata().getKeyspaces()).containsKey(sessionExtension.keyspace());
 
       session.setSchemaMetadataEnabled(null);
       assertThat(session.isSchemaMetadataEnabled()).isFalse();
@@ -142,19 +145,19 @@ public class SchemaIT {
 
   @Test
   public void should_disable_schema_programmatically_when_enabled_in_config() {
-    CqlSession session = sessionRule.session();
+    CqlSession session = sessionExtension.session();
     session.setSchemaMetadataEnabled(false);
     assertThat(session.isSchemaMetadataEnabled()).isFalse();
 
     // Create a table, metadata should not be updated
     DriverExecutionProfile slowProfile = SessionUtils.slowProfile(session);
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder("CREATE TABLE foo_schema_it(k int primary key)")
                 .setExecutionProfile(slowProfile)
                 .build());
-    assertThat(session.getMetadata().getKeyspace(sessionRule.keyspace()).get().getTables())
+    assertThat(session.getMetadata().getKeyspace(sessionExtension.keyspace()).get().getTables())
         .doesNotContainKey(CqlIdentifier.fromInternal("foo_schema_it"));
 
     // Reset to config value (true), should refresh and load the new table
@@ -166,7 +169,11 @@ public class SchemaIT {
         .untilAsserted(
             () ->
                 assertThat(
-                        session.getMetadata().getKeyspace(sessionRule.keyspace()).get().getTables())
+                        session
+                            .getMetadata()
+                            .getKeyspace(sessionExtension.keyspace())
+                            .get()
+                            .getTables())
                     .containsKey(CqlIdentifier.fromInternal("foo_schema_it")));
   }
 
@@ -176,13 +183,13 @@ public class SchemaIT {
         SessionUtils.configLoaderBuilder()
             .withBoolean(DefaultDriverOption.METADATA_SCHEMA_ENABLED, false)
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
 
       assertThat(session.isSchemaMetadataEnabled()).isFalse();
       assertThat(session.getMetadata().getKeyspaces()).isEmpty();
 
       Metadata newMetadata = session.refreshSchema();
-      assertThat(newMetadata.getKeyspaces()).containsKey(sessionRule.keyspace());
+      assertThat(newMetadata.getKeyspaces()).containsKey(sessionExtension.keyspace());
 
       assertThat(session.getMetadata()).isSameAs(newMetadata);
     }
@@ -202,7 +209,7 @@ public class SchemaIT {
                 DefaultDriverOption.METADATA_SCHEMA_REFRESHED_KEYSPACES,
                 Collections.singletonList("system_views"))
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
 
       Metadata md = session.getMetadata();
       KeyspaceMetadata kmd = md.getKeyspace("system_views").get();
@@ -315,9 +322,11 @@ public class SchemaIT {
             .withStringList(
                 DefaultDriverOption.METADATA_SCHEMA_REFRESHED_KEYSPACES,
                 Arrays.asList(
-                    "system_views", "system_virtual_schema", sessionRule.keyspace().asInternal()))
+                    "system_views",
+                    "system_virtual_schema",
+                    sessionExtension.keyspace().asInternal()))
             .build();
-    try (CqlSession session = SessionUtils.newSession(ccmRule, loader)) {
+    try (CqlSession session = SessionUtils.newSession(ccmExtension, loader)) {
       Metadata metadata = session.getMetadata();
       Map<CqlIdentifier, KeyspaceMetadata> keyspaces = metadata.getKeyspaces();
       assertThat(keyspaces)
@@ -329,15 +338,15 @@ public class SchemaIT {
       assertThat(tokenMap.getReplicas("system_views", partitionKey)).isEmpty();
       assertThat(tokenMap.getReplicas("system_virtual_schema", partitionKey)).isEmpty();
       // Check that a non-virtual keyspace is present
-      assertThat(tokenMap.getReplicas(sessionRule.keyspace(), partitionKey)).isNotEmpty();
+      assertThat(tokenMap.getReplicas(sessionExtension.keyspace(), partitionKey)).isNotEmpty();
     }
   }
 
   private void skipIfDse60() {
     // Special case: DSE 6.0 reports C* 4.0 but does not support virtual tables
-    if (!ccmRule.isDistributionOf(
+    if (!ccmExtension.isDistributionOf(
         BackendType.DSE, (dist, cass) -> dist.compareTo(DSE_MIN_VIRTUAL_TABLES) >= 0)) {
-      throw new AssumptionViolatedException("DSE 6.0 does not support virtual tables");
+      throw new TestAbortedException("DSE 6.0 does not support virtual tables");
     }
   }
 }

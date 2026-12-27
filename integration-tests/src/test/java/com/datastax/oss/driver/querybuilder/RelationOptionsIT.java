@@ -23,28 +23,32 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
 import com.datastax.oss.driver.api.core.type.DataTypes;
 import com.datastax.oss.driver.api.querybuilder.SchemaBuilder;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestName;
-import org.junit.rules.TestRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import java.lang.reflect.Method;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class RelationOptionsIT {
 
-  private CcmRule ccmRule = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private CcmExtension ccmExtension = CcmExtension.getInstance();
 
-  private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
-
-  @Rule public TestName name = new TestName();
+  public String name;
 
   @Test
   @BackendRequirement(
@@ -52,20 +56,20 @@ public class RelationOptionsIT {
       minInclusive = "3.0",
       description = "CRC check chance was moved to top level table in Cassandra 3.0")
   public void should_create_table_with_crc_check_chance() {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
-            SchemaBuilder.createTable(name.getMethodName())
+            SchemaBuilder.createTable(name)
                 .withPartitionKey("id", DataTypes.INT)
                 .withColumn("name", DataTypes.TEXT)
                 .withColumn("age", DataTypes.INT)
                 .withCRCCheckChance(0.8)
                 .build());
     KeyspaceMetadata keyspaceMetadata =
-        sessionRule
+        sessionExtension
             .session()
             .getMetadata()
-            .getKeyspace(sessionRule.keyspace())
+            .getKeyspace(sessionExtension.keyspace())
             .orElseThrow(AssertionError::new);
     String describeOutput = keyspaceMetadata.describeWithChildren(true).trim();
 
@@ -78,20 +82,20 @@ public class RelationOptionsIT {
       minInclusive = "5.0",
       description = "chunk_length_kb was renamed to chunk_length_in_kb in Cassandra 5.0")
   public void should_create_table_with_chunk_length_in_kb() {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
-            SchemaBuilder.createTable(name.getMethodName())
+            SchemaBuilder.createTable(name)
                 .withPartitionKey("id", DataTypes.INT)
                 .withColumn("name", DataTypes.TEXT)
                 .withColumn("age", DataTypes.INT)
                 .withLZ4Compression(4096)
                 .build());
     KeyspaceMetadata keyspaceMetadata =
-        sessionRule
+        sessionExtension
             .session()
             .getMetadata()
-            .getKeyspace(sessionRule.keyspace())
+            .getKeyspace(sessionExtension.keyspace())
             .orElseThrow(AssertionError::new);
     String describeOutput = keyspaceMetadata.describeWithChildren(true).trim();
 
@@ -107,25 +111,33 @@ public class RelationOptionsIT {
       description =
           "Deprecated compression options should still work with Cassandra >= 3.0 & < 5.0")
   public void should_create_table_with_deprecated_options() {
-    sessionRule
+    sessionExtension
         .session()
         .execute(
-            SchemaBuilder.createTable(name.getMethodName())
+            SchemaBuilder.createTable(name)
                 .withPartitionKey("id", DataTypes.INT)
                 .withColumn("name", DataTypes.TEXT)
                 .withColumn("age", DataTypes.INT)
                 .withLZ4Compression(4096, 0.8)
                 .build());
     KeyspaceMetadata keyspaceMetadata =
-        sessionRule
+        sessionExtension
             .session()
             .getMetadata()
-            .getKeyspace(sessionRule.keyspace())
+            .getKeyspace(sessionExtension.keyspace())
             .orElseThrow(AssertionError::new);
     String describeOutput = keyspaceMetadata.describeWithChildren(true).trim();
 
     assertThat(describeOutput).contains("'class':'org.apache.cassandra.io.compress.LZ4Compressor'");
     assertThat(describeOutput).contains("'chunk_length_in_kb':'4096'");
     assertThat(describeOutput).contains("crc_check_chance = 0.8");
+  }
+
+  @BeforeEach
+  public void setup(TestInfo testInfo) {
+    Optional<Method> testMethod = testInfo.getTestMethod();
+    if (testMethod.isPresent()) {
+      this.name = testMethod.get().getName();
+    }
   }
 }

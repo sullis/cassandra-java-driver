@@ -20,7 +20,6 @@ package com.datastax.dse.driver.internal.core.cql.continuous.reactive;
 import static com.datastax.dse.driver.api.core.DseProtocolVersion.DSE_V1;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.datastax.dse.driver.DseTestDataProviders;
 import com.datastax.dse.driver.DseTestFixtures;
 import com.datastax.dse.driver.api.core.DseProtocolVersion;
 import com.datastax.dse.driver.api.core.cql.continuous.reactive.ContinuousReactiveResultSet;
@@ -33,10 +32,11 @@ import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.cql.PoolBehavior;
 import com.datastax.oss.driver.internal.core.cql.RequestHandlerTestHarness;
 import com.datastax.oss.driver.internal.core.session.DefaultSession;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.reactivex.Flowable;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class ContinuousCqlRequestReactiveProcessorTest extends ContinuousCqlRequestHandlerTestBase {
 
@@ -68,8 +68,8 @@ public class ContinuousCqlRequestReactiveProcessorTest extends ContinuousCqlRequ
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_complete_single_page_result(DseProtocolVersion version) {
     try (RequestHandlerTestHarness harness =
         continuousHarnessBuilder()
@@ -112,8 +112,8 @@ public class ContinuousCqlRequestReactiveProcessorTest extends ContinuousCqlRequ
     }
   }
 
-  @Test
-  @UseDataProvider(value = "allDseProtocolVersions", location = DseTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.dse.driver.DseTestDataProviders#allDseProtocolVersions")
   public void should_complete_multi_page_result(DseProtocolVersion version) {
     RequestHandlerTestHarness.Builder builder =
         continuousHarnessBuilder().withProtocolVersion(version);

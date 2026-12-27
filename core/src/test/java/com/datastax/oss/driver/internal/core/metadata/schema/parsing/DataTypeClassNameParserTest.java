@@ -21,7 +21,6 @@ import static com.datastax.oss.driver.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.type.DataType;
 import com.datastax.oss.driver.api.core.type.DataTypes;
@@ -30,17 +29,14 @@ import com.datastax.oss.driver.api.core.type.TupleType;
 import com.datastax.oss.driver.api.core.type.UserDefinedType;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
 import java.util.Map;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class DataTypeClassNameParserTest {
 
   private static final CqlIdentifier KEYSPACE_ID = CqlIdentifier.fromInternal("ks");
@@ -48,14 +44,14 @@ public class DataTypeClassNameParserTest {
   @Mock private InternalDriverContext context;
   private DataTypeClassNameParser parser;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     MockitoAnnotations.initMocks(this);
     parser = new DataTypeClassNameParser();
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_native_types(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -73,8 +69,8 @@ public class DataTypeClassNameParserTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_collection_types(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -120,8 +116,8 @@ public class DataTypeClassNameParserTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_user_type_when_definition_not_already_available(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -170,8 +166,8 @@ public class DataTypeClassNameParserTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_make_a_frozen_copy_user_type_when_definition_already_available(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -190,8 +186,8 @@ public class DataTypeClassNameParserTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_tuple(Locale locale) {
     Locale def = Locale.getDefault();
     try {

@@ -26,32 +26,28 @@ import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.internal.core.util.concurrent.CompletableFutures;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class CompositeDriverConfigReloadTest {
 
   @Mock private DriverConfigLoader primaryLoader;
   @Mock private DriverConfigLoader fallbackLoader;
   private DriverConfigLoader compositeLoader;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
     compositeLoader = DriverConfigLoader.compose(primaryLoader, fallbackLoader);
   }
 
-  @Test
-  @UseDataProvider("reloadabilities")
+  @ParameterizedTest
+  @MethodSource("reloadabilities")
   public void should_be_reloadable_if_either_child_is(
       boolean primaryIsReloadable,
       boolean fallbackIsReloadable,
@@ -61,8 +57,8 @@ public class CompositeDriverConfigReloadTest {
     assertThat(compositeLoader.supportsReloading()).isEqualTo(compositeShouldBeReloadable);
   }
 
-  @Test
-  @UseDataProvider("reloadabilities")
+  @ParameterizedTest
+  @MethodSource("reloadabilities")
   public void should_delegate_reloading_to_reloadable_children(
       boolean primaryIsReloadable,
       boolean fallbackIsReloadable,
@@ -94,7 +90,6 @@ public class CompositeDriverConfigReloadTest {
     verify(fallbackLoader, fallbackIsReloadable ? times(1) : never()).reload();
   }
 
-  @DataProvider
   public static Object[][] reloadabilities() {
     return new Object[][] {
       // primaryIsReloadable, fallbackIsReloadable, compositeShouldBeReloadable

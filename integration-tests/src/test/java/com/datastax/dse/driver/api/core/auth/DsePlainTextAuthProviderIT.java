@@ -26,7 +26,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.auth.AuthenticationException;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
@@ -34,9 +34,9 @@ import com.datastax.oss.driver.internal.core.auth.PlainTextAuthProvider;
 import com.datastax.oss.driver.shaded.guava.common.util.concurrent.Uninterruptibles;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -44,9 +44,9 @@ import org.junit.Test;
     description = "Required for DseAuthenticator")
 public class DsePlainTextAuthProviderIT {
 
-  @ClassRule
-  public static CustomCcmRule ccm =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  public static CustomCcmExtension ccm =
+      CustomCcmExtension.builder()
           .withCassandraConfiguration(
               "authenticator", "com.datastax.bdp.cassandra.auth.DseAuthenticator")
           .withDseConfiguration("authentication_options.enabled", true)
@@ -54,7 +54,7 @@ public class DsePlainTextAuthProviderIT {
           .withJvmArgs("-Dcassandra.superuser_setup_delay_ms=0")
           .build();
 
-  @BeforeClass
+  @BeforeAll
   public static void sleepForAuth() {
     if (ccm.getCassandraVersion().compareTo(Version.V2_2_0) < 0) {
       // Sleep for 1 second to allow C* auth to do its work.  This is only needed for 2.1

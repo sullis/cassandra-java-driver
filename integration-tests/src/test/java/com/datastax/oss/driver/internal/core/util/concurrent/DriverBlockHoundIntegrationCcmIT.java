@@ -28,20 +28,18 @@ import com.datastax.oss.driver.api.core.DriverTimeoutException;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.IsolatedTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.time.Duration;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.blockhound.BlockHound;
@@ -58,22 +56,25 @@ import reactor.test.StepVerifier;
     type = BackendType.DSE,
     minInclusive = "5.1.0",
     description = "Continuous paging is only available from 5.1.0 onwards")
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class DriverBlockHoundIntegrationCcmIT extends ContinuousPagingITBase {
 
   private static final Logger LOGGER =
       LoggerFactory.getLogger(DriverBlockHoundIntegrationCcmIT.class);
 
-  private static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION = CustomCcmExtension.builder().build();
 
   // Note: Insights monitoring will be detected by BlockHound, but the error is swallowed and
   // logged by DefaultSession.SingleThreaded.notifyListeners, so it's not necessary to explicitly
   // disable Insights here.
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule public static TestRule chain = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
     try {
       BlockHound.install();
@@ -81,12 +82,12 @@ public class DriverBlockHoundIntegrationCcmIT extends ContinuousPagingITBase {
       LOGGER.error("BlockHound could not be installed", t);
       fail("BlockHound could not be installed", t);
     }
-    initialize(SESSION_RULE.session(), SESSION_RULE.slowProfile());
+    initialize(SESSION_EXTENSION.session(), SESSION_EXTENSION.slowProfile());
   }
 
   @Test
   public void should_not_detect_blocking_call_with_continuous_paging() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     Flux<Row> rows =
         Flux.range(0, 10)
@@ -101,7 +102,7 @@ public class DriverBlockHoundIntegrationCcmIT extends ContinuousPagingITBase {
   @Test
   public void should_not_detect_blocking_call_with_continuous_paging_when_timeout()
       throws Exception {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     SimpleStatement statement = SimpleStatement.newInstance("SELECT v from test where k=?", KEY);
     // Throttle server at a page per second and set client timeout much lower so that the client
     // will experience a timeout.

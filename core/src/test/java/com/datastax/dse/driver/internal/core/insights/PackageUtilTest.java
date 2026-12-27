@@ -19,13 +19,10 @@ package com.datastax.dse.driver.internal.core.insights;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PackageUtilTest {
 
   private static final String DEFAULT_PACKAGE = "default.package";
@@ -42,8 +39,8 @@ public class PackageUtilTest {
     assertThat(namespace).isEqualTo("com.datastax.dse.driver.internal.core.insights");
   }
 
-  @Test
-  @UseDataProvider("packagesProvider")
+  @ParameterizedTest
+  @MethodSource("packagesProvider")
   public void should_get_full_package_or_return_default(String fullClassSetting, String expected) {
     // when
     String result = PackageUtil.getFullPackageOrDefault(fullClassSetting, DEFAULT_PACKAGE);
@@ -52,8 +49,8 @@ public class PackageUtilTest {
     assertThat(result).isEqualTo(expected);
   }
 
-  @Test
-  @UseDataProvider("classesProvider")
+  @ParameterizedTest
+  @MethodSource("classesProvider")
   public void should_get_class_name_from_full_class_setting(
       String fullClassSetting, String expected) {
     // when
@@ -63,7 +60,6 @@ public class PackageUtilTest {
     assertThat(result).isEqualTo(expected);
   }
 
-  @DataProvider
   public static Object[][] packagesProvider() {
     return new Object[][] {
       {"com.P", "com"},
@@ -73,7 +69,6 @@ public class PackageUtilTest {
     };
   }
 
-  @DataProvider
   public static Object[][] classesProvider() {
     return new Object[][] {
       {"com.P", "P"},

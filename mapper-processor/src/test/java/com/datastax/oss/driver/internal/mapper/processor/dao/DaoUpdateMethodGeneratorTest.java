@@ -29,27 +29,23 @@ import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.TypeName;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoUpdateMethodGeneratorTest extends DaoMethodGeneratorTest {
 
   private static final AnnotationSpec UPDATE_ANNOTATION =
       AnnotationSpec.builder(Update.class).build();
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(String expectedError, MethodSpec method) {
     super.should_fail_with_expected_error(expectedError, method);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     return new Object[][] {
       {
@@ -122,8 +118,8 @@ public class DaoUpdateMethodGeneratorTest extends DaoMethodGeneratorTest {
             .build());
   }
 
-  @Test
-  @UseDataProvider("usingTimestampProvider")
+  @ParameterizedTest
+  @MethodSource("usingTimestampProvider")
   public void should_process_timestamp(String timestamp, CodeBlock expected) {
     // given
     ProcessorContext processorContext = mock(ProcessorContext.class);
@@ -138,8 +134,8 @@ public class DaoUpdateMethodGeneratorTest extends DaoMethodGeneratorTest {
     assertThat(builder.build().code).isEqualTo(expected);
   }
 
-  @Test
-  @UseDataProvider("usingTtlProvider")
+  @ParameterizedTest
+  @MethodSource("usingTtlProvider")
   public void should_process_ttl(String ttl, CodeBlock expected) {
     // given
     ProcessorContext processorContext = mock(ProcessorContext.class);
@@ -154,7 +150,6 @@ public class DaoUpdateMethodGeneratorTest extends DaoMethodGeneratorTest {
     assertThat(builder.build().code).isEqualTo(expected);
   }
 
-  @DataProvider
   public static Object[][] usingTimestampProvider() {
     return new Object[][] {
       {"1", CodeBlock.of(".usingTimestamp(1)")},
@@ -168,7 +163,6 @@ public class DaoUpdateMethodGeneratorTest extends DaoMethodGeneratorTest {
     };
   }
 
-  @DataProvider
   public static Object[][] usingTtlProvider() {
     return new Object[][] {
       {"1", CodeBlock.of(".usingTtl(1)")},

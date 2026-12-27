@@ -24,7 +24,7 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.metadata.token.TokenRange;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.pool.ChannelPool;
 import com.datastax.oss.driver.internal.core.session.DefaultSession;
@@ -32,14 +32,14 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class RemovedNodeIT {
 
-  @ClassRule
-  public static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder()
           // We need 4 nodes to run this test against DSE, because it requires at least 3 nodes to
           // maintain RF=3 for keyspace system_distributed
           .withNodes(4)
@@ -49,11 +49,11 @@ public class RemovedNodeIT {
   public void should_signal_and_destroy_pool_when_node_gets_removed() {
     RemovalListener removalListener = new RemovalListener();
     try (CqlSession session =
-        SessionUtils.newSession(CCM_RULE, null, removalListener, null, null)) {
+        SessionUtils.newSession(CCM_EXTENSION, null, removalListener, null, null)) {
       assertThat(session.getMetadata().getTokenMap()).isPresent();
       Set<TokenRange> tokenRanges = session.getMetadata().getTokenMap().get().getTokenRanges();
       assertThat(tokenRanges).hasSize(4);
-      CCM_RULE.getCcmBridge().decommission(2);
+      CCM_EXTENSION.getCcmBridge().decommission(2);
       await()
           .pollInterval(500, TimeUnit.MILLISECONDS)
           .atMost(60, TimeUnit.SECONDS)

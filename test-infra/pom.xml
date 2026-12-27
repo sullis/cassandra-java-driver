@@ -51,8 +51,8 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
-      <groupId>junit</groupId>
-      <artifactId>junit</artifactId>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
     </dependency>
     <dependency>
       <groupId>org.assertj</groupId>
@@ -73,6 +73,16 @@
     <dependency>
       <groupId>org.awaitility</groupId>
       <artifactId>awaitility</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-testkit</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
   <build>
@@ -109,6 +119,8 @@
             <Bundle-SymbolicName>com.datastax.oss.driver.testinfra</Bundle-SymbolicName>
             <!-- allow SessionUtils to instantiate sessions by reflection -->
             <DynamicImport-Package>*</DynamicImport-Package>
+            <!-- the JUnit Jupiter extensions are not used inside OSGi containers -->
+            <Import-Package>org.junit.jupiter.*;resolution:=optional, org.junit.platform.*;resolution:=optional, org.opentest4j.*;resolution:=optional, *</Import-Package>
             <Export-Package>com.datastax.oss.driver.*.testinfra.*, com.datastax.oss.driver.assertions, com.datastax.oss.driver.categories</Export-Package>
           </instructions>
         </configuration>

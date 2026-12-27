@@ -28,21 +28,19 @@ import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import java.time.Duration;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class HeapCompressionIT {
 
   static {
@@ -50,22 +48,23 @@ public class HeapCompressionIT {
     System.setProperty("io.netty.noUnsafe", "true");
   }
 
-  private static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION = CustomCcmExtension.builder().build();
 
-  private static final SessionRule<CqlSession> SCHEMA_SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SCHEMA_SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
                   .build())
           .build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SCHEMA_SESSION_RULE);
-
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    SCHEMA_SESSION_RULE
+    SCHEMA_SESSION_EXTENSION
         .session()
         .execute("CREATE TABLE test (k text PRIMARY KEY, t text, i int, f float)");
   }
@@ -78,10 +77,10 @@ public class HeapCompressionIT {
    */
   @Test
   public void should_execute_queries_with_snappy_compression() throws Exception {
-    Assume.assumeTrue(
-        "Snappy is not supported in OSS C* 4.0+ with protocol v5",
-        CCM_RULE.isDistributionOf(BackendType.DSE)
-            || CCM_RULE.getCassandraVersion().nextStable().compareTo(Version.V4_0_0) < 0);
+    Assumptions.assumeTrue(
+        CCM_EXTENSION.isDistributionOf(BackendType.DSE)
+            || CCM_EXTENSION.getCassandraVersion().nextStable().compareTo(Version.V4_0_0) < 0,
+        "Snappy is not supported in OSS C* 4.0+ with protocol v5");
     createAndCheckCluster("snappy");
   }
 
@@ -102,7 +101,7 @@ public class HeapCompressionIT {
             .withString(DefaultDriverOption.PROTOCOL_COMPRESSION, compressorOption)
             .build();
     try (CqlSession session =
-        SessionUtils.newSession(CCM_RULE, SCHEMA_SESSION_RULE.keyspace(), loader)) {
+        SessionUtils.newSession(CCM_EXTENSION, SCHEMA_SESSION_EXTENSION.keyspace(), loader)) {
       // Run a couple of simple test queries
       ResultSet rs =
           session.execute(

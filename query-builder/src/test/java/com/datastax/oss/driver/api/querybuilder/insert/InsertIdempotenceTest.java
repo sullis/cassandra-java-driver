@@ -25,7 +25,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.raw;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.tuple;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class InsertIdempotenceTest {
 

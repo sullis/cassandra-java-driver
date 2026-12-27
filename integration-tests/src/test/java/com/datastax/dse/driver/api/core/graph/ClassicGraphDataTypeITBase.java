@@ -25,13 +25,10 @@ import com.datastax.dse.driver.api.core.data.geometry.Polygon;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.testinfra.ccm.CcmBridge;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.base.Charsets;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import com.datastax.oss.driver.shaded.guava.common.net.InetAddresses;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -42,11 +39,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
-import org.junit.AssumptionViolatedException;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.opentest4j.TestAbortedException;
 
-@RunWith(DataProviderRunner.class)
 public abstract class ClassicGraphDataTypeITBase {
 
   private static final boolean IS_DSE50 =
@@ -56,7 +52,6 @@ public abstract class ClassicGraphDataTypeITBase {
 
   private static final AtomicInteger SCHEMA_COUNTER = new AtomicInteger();
 
-  @DataProvider
   public static Object[][] typeSamples() {
     return new Object[][] {
       // Types that DSE supports.
@@ -129,12 +124,12 @@ public abstract class ClassicGraphDataTypeITBase {
     };
   }
 
-  @UseDataProvider("typeSamples")
-  @Test
+  @MethodSource("typeSamples")
+  @ParameterizedTest
   public void should_create_and_retrieve_vertex_property_with_correct_type(
       String type, Object value) {
     if (IS_DSE50 && requiresDse51(type)) {
-      throw new AssumptionViolatedException(type + " not supported in DSE " + CcmBridge.VERSION);
+      throw new TestAbortedException(type + " not supported in DSE " + CcmBridge.VERSION);
     }
 
     int id = SCHEMA_COUNTER.getAndIncrement();
@@ -171,8 +166,8 @@ public abstract class ClassicGraphDataTypeITBase {
       String vertexLabel, String propertyName, Object value);
 
   /**
-   * Note that the {@link SessionRule} (and setupSchema method) must be redeclared in each subclass,
-   * since it depends on the CCM rule that can't be shared across serial tests.
+   * Note that the {@link SessionExtension} (and setupSchema method) must be redeclared in each
+   * subclass, since it depends on the CCM extension that can't be shared across serial tests.
    */
   public abstract CqlSession session();
 }

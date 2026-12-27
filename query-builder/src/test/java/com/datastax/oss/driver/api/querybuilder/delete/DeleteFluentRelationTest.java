@@ -23,7 +23,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.deleteFrom;
 
 import com.datastax.oss.driver.api.querybuilder.relation.RelationTest;
 import com.datastax.oss.driver.api.querybuilder.select.SelectFluentRelationTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Mostly covered by other tests already.

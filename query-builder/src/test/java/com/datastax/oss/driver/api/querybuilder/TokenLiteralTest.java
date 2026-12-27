@@ -24,7 +24,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.selectFrom;
 import com.datastax.oss.driver.internal.core.metadata.token.ByteOrderedTokenFactory;
 import com.datastax.oss.driver.internal.core.metadata.token.Murmur3TokenFactory;
 import com.datastax.oss.driver.internal.core.metadata.token.RandomTokenFactory;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TokenLiteralTest {
 

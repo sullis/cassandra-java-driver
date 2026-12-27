@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.datastax.oss.driver.api.core.ProtocolVersion;
 import com.datastax.oss.driver.api.core.data.TupleValue;
@@ -42,34 +42,31 @@ import com.datastax.oss.driver.internal.core.type.codec.IntCodec;
 import com.datastax.oss.driver.internal.core.type.codec.ListCodec;
 import com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTest.TestCachingCodecRegistry.MockCache;
 import com.datastax.oss.driver.shaded.guava.common.collect.Lists;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.time.Period;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class CachingCodecRegistryTest {
 
   @Mock private MockCache mockCache;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "primitiveCodecs",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#primitiveCodecs")
   public void should_find_primitive_codecs_for_types(TypeCodec<?> codec) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     DataType cqlType = codec.getCqlType();
@@ -80,28 +77,26 @@ public class CachingCodecRegistryTest {
     Class<?> javaClass = (Class<?>) javaType.__getToken().getType();
     assertThat(registry.codecFor(cqlType, javaClass)).isSameAs(codec);
     // Primitive mappings never hit the cache
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "primitiveCodecsWithValues",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#primitiveCodecsWithValues")
   public void should_find_primitive_codecs_for_value(Object value, TypeCodec<?> codec) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     assertThat(registry.codecFor(value)).isEqualTo(codec);
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "primitiveCodecsWithCqlTypesAndValues",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#primitiveCodecsWithCqlTypesAndValues")
   public void should_find_primitive_codecs_for_cql_type_and_value(
       DataType cqlType, Object value, TypeCodec<?> codec) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     assertThat(registry.codecFor(cqlType, value)).isEqualTo(codec);
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
   @Test
@@ -123,7 +118,7 @@ public class CachingCodecRegistryTest {
     assertThat(registry.codecFor(DataTypes.INT)).isSameAs(TypeCodecs.INT);
     assertThat(registry.codecFor("123")).isSameAs(TypeCodecs.TEXT);
 
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
   @Test
@@ -144,15 +139,17 @@ public class CachingCodecRegistryTest {
     // The search by CQL type only still returns the built-in codec
     assertThat(registry.codecFor(DataTypes.TEXT)).isSameAs(TypeCodecs.TEXT);
 
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "collectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#collectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_cql_and_java_types(
-      DataType cqlType, GenericType<?> javaType, Object value) {
+      DataType cqlType,
+      GenericType<?> javaType,
+      @SuppressWarnings("unused") GenericType<?> javaTypeLookup,
+      Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
     TypeCodec<?> codec = registry.codecFor(cqlType, javaType);
@@ -163,12 +160,14 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, javaType, false);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "collectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#collectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_cql_type(
-      DataType cqlType, GenericType<?> javaType, Object value) {
+      DataType cqlType,
+      GenericType<?> javaType,
+      @SuppressWarnings("unused") GenericType<?> javaTypeLookup,
+      Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
     TypeCodec<?> codec = registry.codecFor(cqlType);
@@ -179,10 +178,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, null, false);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "collectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#collectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_cql_type_and_java_value(
       DataType cqlType, GenericType<?> javaType, GenericType<?> javaTypeLookup, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
@@ -195,10 +193,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, javaTypeLookup, true);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "collectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#collectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_java_value(
       DataType cqlType, GenericType<?> javaType, GenericType<?> javaTypeLookup, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
@@ -211,10 +208,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, javaTypeLookup, true);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "emptyCollectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#emptyCollectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_empty_java_value(
       DataType cqlType,
       GenericType<?> javaType,
@@ -237,12 +233,15 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlTypeLookup, javaTypeLookup, true);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "emptyCollectionsWithCqlAndJavaTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#emptyCollectionsWithCqlAndJavaTypes")
   public void should_create_collection_codec_for_cql_type_and_empty_java_value(
-      DataType cqlType, GenericType<?> javaType, Object value) {
+      DataType cqlType,
+      GenericType<?> javaType,
+      @SuppressWarnings("unused") DataType cqlTypeLookup,
+      @SuppressWarnings("unused") GenericType<?> javaTypeLookup,
+      Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
     TypeCodec<Object> codec = registry.codecFor(cqlType, value);
@@ -255,10 +254,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, javaType, true);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "collectionsWithNullElements",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#collectionsWithNullElements")
   public void should_throw_for_collection_containing_null_element(Object value, String expected) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     assertThatThrownBy(() -> registry.codecFor(value))
@@ -266,10 +264,9 @@ public class CachingCodecRegistryTest {
         .hasMessage(expected);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "tuplesWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#tuplesWithCqlTypes")
   public void should_create_tuple_codec_for_cql_and_java_types(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -283,10 +280,9 @@ public class CachingCodecRegistryTest {
     // field codecs are only looked up when fields are accessed, so no cache hit for list<int> now
   }
 
-  @Test
-  @UseDataProvider(
-      value = "tuplesWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#tuplesWithCqlTypes")
   public void should_create_tuple_codec_for_cql_type(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -299,10 +295,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, null, false);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "tuplesWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#tuplesWithCqlTypes")
   public void should_create_tuple_codec_for_cql_type_and_java_value(
       DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
@@ -317,10 +312,9 @@ public class CachingCodecRegistryTest {
     inOrder.verifyNoMoreInteractions();
   }
 
-  @Test
-  @UseDataProvider(
-      value = "tuplesWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#tuplesWithCqlTypes")
   public void should_create_tuple_codec_for_java_value(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -334,10 +328,9 @@ public class CachingCodecRegistryTest {
     inOrder.verifyNoMoreInteractions();
   }
 
-  @Test
-  @UseDataProvider(
-      value = "udtsWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#udtsWithCqlTypes")
   public void should_create_udt_codec_for_cql_and_java_types(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -352,10 +345,9 @@ public class CachingCodecRegistryTest {
 
   }
 
-  @Test
-  @UseDataProvider(
-      value = "udtsWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#udtsWithCqlTypes")
   public void should_create_udt_codec_for_cql_type(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -368,10 +360,9 @@ public class CachingCodecRegistryTest {
     inOrder.verify(mockCache).lookup(cqlType, null, false);
   }
 
-  @Test
-  @UseDataProvider(
-      value = "udtsWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#udtsWithCqlTypes")
   public void should_create_udt_codec_for_cql_type_and_java_value(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -385,10 +376,9 @@ public class CachingCodecRegistryTest {
     inOrder.verifyNoMoreInteractions();
   }
 
-  @Test
-  @UseDataProvider(
-      value = "udtsWithCqlTypes",
-      location = CachingCodecRegistryTestDataProviders.class)
+  @ParameterizedTest
+  @MethodSource(
+      "com.datastax.oss.driver.internal.core.type.codec.registry.CachingCodecRegistryTestDataProviders#udtsWithCqlTypes")
   public void should_create_udt_codec_for_java_value(DataType cqlType, Object value) {
     TestCachingCodecRegistry registry = new TestCachingCodecRegistry(mockCache);
     InOrder inOrder = inOrder(mockCache);
@@ -521,7 +511,7 @@ public class CachingCodecRegistryTest {
     assertThat(registry.codecFor(DataTypes.INT)).isSameAs(TypeCodecs.INT);
     assertThat(registry.codecFor("123")).isSameAs(TypeCodecs.TEXT);
 
-    verifyZeroInteractions(mockCache);
+    verifyNoMoreInteractions(mockCache);
   }
 
   @Test

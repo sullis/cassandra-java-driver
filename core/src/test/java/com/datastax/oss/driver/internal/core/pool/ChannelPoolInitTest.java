@@ -37,7 +37,7 @@ import com.datastax.oss.driver.internal.core.metadata.TopologyEvent;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 public class ChannelPoolInitTest extends ChannelPoolTestBase {

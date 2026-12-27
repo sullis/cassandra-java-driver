@@ -28,20 +28,16 @@ import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.metrics.AbstractMetricUpdater;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collections;
 import java.util.List;
 import org.eclipse.microprofile.metrics.MetricRegistry;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class MicroProfileMetricsFactoryTest {
 
-  @Test
-  @UseDataProvider(value = "invalidRegistryTypes")
+  @ParameterizedTest
+  @MethodSource("invalidRegistryTypes")
   public void should_throw_if_wrong_or_missing_registry_type(
       Object registryObj, String expectedMsg) {
     // given
@@ -71,7 +67,6 @@ public class MicroProfileMetricsFactoryTest {
     }
   }
 
-  @DataProvider
   public static Object[][] invalidRegistryTypes() {
     return new Object[][] {
       {

@@ -21,22 +21,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.internal.SerializationHelper;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.UnsupportedTemporalTypeException;
 import java.util.Locale;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class CqlDurationTest {
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_from_string_with_standard_pattern(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -74,8 +71,8 @@ public class CqlDurationTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_from_string_with_iso8601_pattern(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -104,8 +101,8 @@ public class CqlDurationTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_parse_from_string_with_iso8601_alternative_pattern(Locale locale) {
     Locale def = Locale.getDefault();
     try {

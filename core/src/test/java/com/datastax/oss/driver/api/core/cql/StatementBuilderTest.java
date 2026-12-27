@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.shaded.guava.common.base.Charsets;
 import java.nio.ByteBuffer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class StatementBuilderTest {
 

@@ -23,7 +23,7 @@ import com.datastax.oss.driver.shaded.guava.common.reflect.TypeToken;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class GenericTypeTest {
 

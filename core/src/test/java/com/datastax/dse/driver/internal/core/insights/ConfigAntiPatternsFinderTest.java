@@ -27,15 +27,11 @@ import com.datastax.oss.driver.api.core.config.DriverConfig;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collections;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class ConfigAntiPatternsFinderTest {
 
   private static final ImmutableMap<String, String> SSL_ANTI_PATTERN =
@@ -43,8 +39,8 @@ public class ConfigAntiPatternsFinderTest {
           "sslWithoutCertValidation",
           "Client-to-node encryption is enabled but server certificate validation is disabled");
 
-  @Test
-  @UseDataProvider("sslConfigProvider")
+  @ParameterizedTest
+  @MethodSource("sslConfigProvider")
   public void should_find_ssl_anti_pattern(
       boolean sslEngineFactoryClassDefined,
       boolean hostnameValidation,
@@ -72,7 +68,6 @@ public class ConfigAntiPatternsFinderTest {
     return context;
   }
 
-  @DataProvider
   public static Object[][] sslConfigProvider() {
     return new Object[][] {
       {true, true, Collections.emptyMap()},

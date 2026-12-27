@@ -18,9 +18,10 @@
 package com.datastax.oss.driver.internal.core.metadata.token;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.protocol.internal.util.Bytes;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** @see TokenRangeTest */
 public class ByteOrderedTokenRangeTest {
@@ -58,9 +59,10 @@ public class ByteOrderedTokenRangeTest {
         .containsExactly(range("0x0d", "0x8c"), range("0x8c", "0x0a"));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_split_whole_ring() {
-    range(MIN, MIN).splitEvenly(1);
+    assertThatThrownBy(() -> range(MIN, MIN).splitEvenly(1))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   private ByteOrderedTokenRange range(String start, String end) {

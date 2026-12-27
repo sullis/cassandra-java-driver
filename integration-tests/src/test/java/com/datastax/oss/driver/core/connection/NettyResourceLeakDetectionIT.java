@@ -31,13 +31,11 @@ import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
-import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirementRule;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import com.datastax.oss.driver.shaded.guava.common.base.Strings;
 import com.datastax.oss.protocol.internal.Segment;
 import com.datastax.oss.protocol.internal.util.Bytes;
@@ -45,47 +43,46 @@ import io.netty.util.ResourceLeakDetector;
 import io.netty.util.ResourceLeakDetector.Level;
 import java.nio.ByteBuffer;
 import java.util.List;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-@Category(IsolatedTests.class)
-@RunWith(MockitoJUnitRunner.class)
+@Tag("IsolatedTests")
+@ExtendWith(MockitoExtension.class)
 public class NettyResourceLeakDetectionIT {
 
   static {
     ResourceLeakDetector.setLevel(Level.PARANOID);
   }
 
-  private static final CustomCcmRule CCM_RULE = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION = CustomCcmExtension.builder().build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
-  // Separately use BackendRequirementRule with @Rule so backend requirements are evaluated for each
-  // test method.
-  @Rule public final BackendRequirementRule backendRequirementRule = new BackendRequirementRule();
+  // Note: CustomCcmExtension also evaluates the @BackendRequirement annotations of each test
+  // method.
 
   private static final ByteBuffer LARGE_PAYLOAD =
       Bytes.fromHexString("0x" + Strings.repeat("ab", Segment.MAX_PAYLOAD_LENGTH + 100));
 
   @Mock private Appender<ILoggingEvent> appender;
 
-  @BeforeClass
+  @BeforeAll
   public static void createTables() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     DriverExecutionProfile slowProfile = SessionUtils.slowProfile(session);
     session.execute(
         SimpleStatement.newInstance(
@@ -97,14 +94,14 @@ public class NettyResourceLeakDetectionIT {
             .setExecutionProfile(slowProfile));
   }
 
-  @Before
+  @BeforeEach
   public void setupLogger() {
     Logger logger = (Logger) LoggerFactory.getLogger(ResourceLeakDetector.class);
     logger.setLevel(ch.qos.logback.classic.Level.ERROR);
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void resetLogger() {
     Logger logger = (Logger) LoggerFactory.getLogger(ResourceLeakDetector.class);
     logger.detachAppender(appender);
@@ -112,7 +109,7 @@ public class NettyResourceLeakDetectionIT {
 
   @Test
   public void should_not_leak_uncompressed() {
-    doLeakDetectionTest(SESSION_RULE.session());
+    doLeakDetectionTest(SESSION_EXTENSION.session());
   }
 
   @Test
@@ -121,7 +118,8 @@ public class NettyResourceLeakDetectionIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.PROTOCOL_COMPRESSION, "lz4")
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, SESSION_RULE.keyspace(), loader)) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, SESSION_EXTENSION.keyspace(), loader)) {
       doLeakDetectionTest(session);
     }
   }
@@ -139,7 +137,8 @@ public class NettyResourceLeakDetectionIT {
         SessionUtils.configLoaderBuilder()
             .withString(DefaultDriverOption.PROTOCOL_COMPRESSION, "snappy")
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, SESSION_RULE.keyspace(), loader)) {
+    try (CqlSession session =
+        SessionUtils.newSession(CCM_EXTENSION, SESSION_EXTENSION.keyspace(), loader)) {
       doLeakDetectionTest(session);
     }
   }

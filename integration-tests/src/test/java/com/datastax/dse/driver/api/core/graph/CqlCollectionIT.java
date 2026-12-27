@@ -24,11 +24,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.dse.driver.api.core.graph.predicates.CqlCollection;
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.CqlSessionRuleBuilder;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.CqlSessionExtensionBuilder;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
@@ -38,11 +38,10 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.tinkerpop.gremlin.process.traversal.AnonymousTraversalSource;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -50,26 +49,28 @@ import org.junit.rules.TestRule;
     description = "DSE 6.8.0 required for collection predicates support")
 public class CqlCollectionIT {
 
-  private static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder().withDseWorkloads("graph").build();
+  @RegisterExtension
+  @Order(1)
+  private static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder().withDseWorkloads("graph").build();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      new CqlSessionRuleBuilder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      new CqlSessionExtensionBuilder(CCM_EXTENSION)
           .withCreateGraph()
           .withCoreEngine()
           .withGraphProtocol("graph-binary-1.0")
           .build();
 
-  @ClassRule public static TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
-
   private final GraphTraversalSource g =
       AnonymousTraversalSource.traversal()
-          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_RULE.session()).build());
+          .withRemote(DseGraph.remoteConnectionBuilder(SESSION_EXTENSION.session()).build());
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     for (String setupQuery : createSchema()) {
-      SESSION_RULE.session().execute(ScriptGraphStatement.newInstance(setupQuery));
+      SESSION_EXTENSION.session().execute(ScriptGraphStatement.newInstance(setupQuery));
     }
   }
 
@@ -97,7 +98,7 @@ public class CqlCollectionIT {
 
   @Test
   public void should_apply_contains_predicate_to_non_frozen_list() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     List<String> myList1 = com.google.common.collect.ImmutableList.of("apple", "banana");
     List<String> myList2 = com.google.common.collect.ImmutableList.of("cranberry", "orange");
@@ -124,7 +125,7 @@ public class CqlCollectionIT {
 
   @Test
   public void should_apply_contains_predicate_to_non_frozen_set() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     Set<String> mySet1 = ImmutableSet.of("apple", "banana");
     Set<String> mySet2 = ImmutableSet.of("cranberry", "orange");
@@ -145,7 +146,7 @@ public class CqlCollectionIT {
 
   @Test
   public void should_apply_containsKey_predicate_to_non_frozen_map() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     Map<String, Integer> myMap1 = ImmutableMap.<String, Integer>builder().put("id1", 1).build();
     Map<String, Integer> myMap2 = ImmutableMap.<String, Integer>builder().put("id2", 2).build();
@@ -172,7 +173,7 @@ public class CqlCollectionIT {
 
   @Test
   public void should_apply_containsValue_predicate_to_non_frozen_map() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     Map<Integer, String> myMap1 = ImmutableMap.<Integer, String>builder().put(11, "abc").build();
     Map<Integer, String> myMap2 = ImmutableMap.<Integer, String>builder().put(22, "def").build();
@@ -203,7 +204,7 @@ public class CqlCollectionIT {
 
   @Test
   public void should_apply_entryEq_predicate_to_non_frozen_map() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     Map<Integer, String> myMap1 = ImmutableMap.<Integer, String>builder().put(11, "abc").build();
     Map<Integer, String> myMap2 = ImmutableMap.<Integer, String>builder().put(22, "def").build();

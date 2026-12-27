@@ -19,6 +19,7 @@ package com.datastax.oss.driver.internal.core.ssl;
 
 import static java.nio.file.StandardCopyOption.COPY_ATTRIBUTES;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,8 +47,7 @@ import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -165,7 +165,7 @@ public class ReloadingKeyManagerFactoryTest {
                         } catch (SSLPeerUnverifiedException e) {
                           offer = peerCertificates.offer(Optional.empty());
                         }
-                        Assert.assertTrue(offer);
+                        assertThat(offer).isTrue();
                       });
                   logger.info("Server starting handshake");
                   // Without this, client handshake blocks
@@ -201,9 +201,9 @@ public class ReloadingKeyManagerFactoryTest {
           }
         },
         certs -> {
-          Assert.assertEquals(1, certs.length);
+          assertThat(certs).hasSize(1);
           X509Certificate cert = certs[0];
-          Assert.assertEquals(ORIGINAL_CLIENT_KEYSTORE_CERT_SERIAL, cert.getSerialNumber());
+          assertThat(cert.getSerialNumber()).isEqualTo(ORIGINAL_CLIENT_KEYSTORE_CERT_SERIAL);
         });
 
     // Update keystore content
@@ -228,9 +228,9 @@ public class ReloadingKeyManagerFactoryTest {
           }
         },
         certs -> {
-          Assert.assertEquals(1, certs.length);
+          assertThat(certs).hasSize(1);
           X509Certificate cert = certs[0];
-          Assert.assertEquals(ALTERNATE_CLIENT_KEYSTORE_CERT_SERIAL, cert.getSerialNumber());
+          assertThat(cert.getSerialNumber()).isEqualTo(ALTERNATE_CLIENT_KEYSTORE_CERT_SERIAL);
         });
 
     kmf.close();
@@ -255,8 +255,7 @@ public class ReloadingKeyManagerFactoryTest {
     final Optional<X509Certificate[]> lastCertificate = certsSupplier.get();
     logger.info("Client got its certificate back from the server; closing socket");
     client.close();
-    Assert.assertNotNull(lastCertificate);
-    Assert.assertTrue(lastCertificate.isPresent());
+    assertThat(lastCertificate).isNotNull().isPresent();
     logger.info("Client got its certificate back from server: {}", lastCertificate);
 
     certsConsumer.accept(lastCertificate.get());

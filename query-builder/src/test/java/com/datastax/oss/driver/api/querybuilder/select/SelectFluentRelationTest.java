@@ -24,7 +24,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.selectFrom;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.tuple;
 
 import com.datastax.oss.driver.api.querybuilder.relation.RelationTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** Same as {@link RelationTest}, but using {@code whereXxx()} instead of {@code where(isXxx())}. */
 public class SelectFluentRelationTest {

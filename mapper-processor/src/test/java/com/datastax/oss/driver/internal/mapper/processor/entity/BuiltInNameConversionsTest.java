@@ -27,7 +27,7 @@ import static com.datastax.oss.driver.api.mapper.entity.naming.NamingConvention.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.mapper.entity.naming.NamingConvention;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class BuiltInNameConversionsTest {
 

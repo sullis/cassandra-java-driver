@@ -58,11 +58,10 @@ import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
 import com.datastax.oss.driver.api.core.servererrors.WriteFailureException;
 import com.datastax.oss.driver.api.core.servererrors.WriteTimeoutException;
 import com.datastax.oss.driver.api.testinfra.loadbalancing.SortingLoadBalancingPolicy;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.api.testinfra.simulacron.QueryCounter;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.driver.internal.core.retry.ConsistencyDowngradingRetryPolicy;
 import com.datastax.oss.driver.internal.core.retry.ConsistencyDowngradingRetryVerdict;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
@@ -75,33 +74,34 @@ import com.datastax.oss.simulacron.common.stubbing.DisconnectAction;
 import com.datastax.oss.simulacron.server.BoundNode;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import java.net.SocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.MessageFormatter;
 
-@RunWith(DataProviderRunner.class)
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class ConsistencyDowngradingRetryPolicyIT {
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(3));
+  @RegisterExtension
+  @Order(1)
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(3));
 
-  public @Rule SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(SIMULACRON_RULE)
+  @RegisterExtension
+  @Order(2)
+  public SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(SIMULACRON_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withBoolean(DefaultDriverOption.REQUEST_DEFAULT_IDEMPOTENCE, true)
@@ -136,7 +136,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
           .build();
 
   private final QueryCounter localQuorumCounter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter(
               (l) ->
                   l.getQuery().equals(QUERY_STR)
@@ -144,14 +144,14 @@ public class ConsistencyDowngradingRetryPolicyIT {
           .build();
 
   private final QueryCounter oneCounter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter(
               (l) ->
                   l.getQuery().equals(QUERY_STR) && l.getConsistency().equals(ConsistencyLevel.ONE))
           .build();
 
   private final QueryCounter localSerialCounter =
-      QueryCounter.builder(SIMULACRON_RULE.cluster())
+      QueryCounter.builder(SIMULACRON_EXTENSION.cluster())
           .withFilter(
               (l) ->
                   l.getQuery().equals(QUERY_STR)
@@ -166,7 +166,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
   private BoundNode node0;
   private BoundNode node1;
 
-  @Before
+  @BeforeEach
   public void setup() {
     loggingEventCaptor = ArgumentCaptor.forClass(ILoggingEvent.class);
     @SuppressWarnings("unchecked")
@@ -177,15 +177,15 @@ public class ConsistencyDowngradingRetryPolicyIT {
     logger.setLevel(Level.TRACE);
     logger.addAppender(appender);
     // the log prefix we expect in retry logging messages.
-    logPrefix = sessionRule.session().getName() + "|default";
+    logPrefix = sessionExtension.session().getName() + "|default";
     // clear activity logs and primes between tests since simulacron instance is shared.
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
-    node0 = SIMULACRON_RULE.cluster().node(0);
-    node1 = SIMULACRON_RULE.cluster().node(1);
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
+    node0 = SIMULACRON_EXTENSION.cluster().node(0);
+    node1 = SIMULACRON_EXTENSION.cluster().node(1);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
     logger.setLevel(oldLevel);
@@ -199,7 +199,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
         when(QUERY_LOCAL_QUORUM).then(readTimeout(ConsistencyLevel.LOCAL_QUORUM, 2, 2, true)));
 
     try {
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then an exception should have been thrown
@@ -246,7 +246,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
         when(QUERY_LOCAL_QUORUM).then(readTimeout(ConsistencyLevel.LOCAL_QUORUM, 2, 2, false)));
 
     try {
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then an exception should have been thrown
@@ -320,7 +320,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
     node0.prime(
         when(QUERY_LOCAL_QUORUM).then(readTimeout(ConsistencyLevel.LOCAL_QUORUM, 1, 2, true)));
 
-    ResultSet rs = sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+    ResultSet rs = sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
 
     // the host that returned the response should be node 0.
     assertThat(coordinatorAddress(rs.getExecutionInfo())).isEqualTo(node0.getAddress());
@@ -379,7 +379,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected a ReadTimeoutException");
     } catch (ReadTimeoutException rte) {
       // then a read timeout exception is thrown.
@@ -453,7 +453,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
     node0.prime(when(QUERY_ONE).then(readTimeout(ConsistencyLevel.ONE, 0, 1, false)));
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected a ReadTimeoutException");
     } catch (ReadTimeoutException wte) {
       // then a read timeout exception is thrown
@@ -529,7 +529,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -604,7 +604,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a non-idempotent query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -630,8 +630,8 @@ public class ConsistencyDowngradingRetryPolicyIT {
     verify(appender, after(500).times(0)).doAppend(any(ILoggingEvent.class));
   }
 
-  @DataProvider({"SIMPLE,SIMPLE", "BATCH,BATCH"})
-  @Test
+  @CsvSource({"SIMPLE,SIMPLE", "BATCH,BATCH"})
+  @ParameterizedTest
   public void should_ignore_on_write_timeout_if_write_type_ignorable_and_at_least_one_ack_received(
       WriteType writeType, DefaultWriteType driverWriteType) {
     // given a node that will respond to query with a write timeout with write type that is either
@@ -641,7 +641,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
             .then(writeTimeout(ConsistencyLevel.LOCAL_QUORUM, 1, 2, writeType)));
 
     // when executing a query.
-    ResultSet rs = sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+    ResultSet rs = sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
 
     // should have ignored the write timeout
     assertThat(rs.all()).isEmpty();
@@ -669,8 +669,8 @@ public class ConsistencyDowngradingRetryPolicyIT {
                 RetryVerdict.IGNORE));
   }
 
-  @DataProvider({"SIMPLE,SIMPLE", "BATCH,BATCH"})
-  @Test
+  @CsvSource({"SIMPLE,SIMPLE", "BATCH,BATCH"})
+  @ParameterizedTest
   public void should_throw_on_write_timeout_if_write_type_ignorable_but_no_ack_received(
       WriteType writeType, DefaultWriteType driverWriteType) {
     // given a node that will respond to query with a write timeout with write type that is either
@@ -681,7 +681,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -729,7 +729,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
             .then(writeTimeout(ConsistencyLevel.LOCAL_QUORUM, 1, 2, UNLOGGED_BATCH)));
 
     // when executing a query.
-    ResultSet rs = sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+    ResultSet rs = sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
 
     // the host that returned the response should be node 0.
     assertThat(coordinatorAddress(rs.getExecutionInfo())).isEqualTo(node0.getAddress());
@@ -789,7 +789,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a non-idempotent query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
       fail("WriteTimeoutException expected");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -824,7 +824,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
     node0.prime(when(QUERY_ONE).then(writeTimeout(ConsistencyLevel.ONE, 0, 1, UNLOGGED_BATCH)));
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected a WriteTimeoutException");
     } catch (WriteTimeoutException wte) {
       // then a write timeout exception is thrown
@@ -897,7 +897,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
     node0.prime(when(QUERY_LOCAL_SERIAL).then(unavailable(ConsistencyLevel.LOCAL_SERIAL, 2, 1)));
 
     // when executing a query.
-    ResultSet result = sessionRule.session().execute(STATEMENT_LOCAL_SERIAL);
+    ResultSet result = sessionExtension.session().execute(STATEMENT_LOCAL_SERIAL);
     // then we should get a response, and the host that returned the response should be node 1.
     assertThat(coordinatorAddress(result.getExecutionInfo())).isEqualTo(node1.getAddress());
     // the execution info on the result set indicates there was
@@ -943,7 +943,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
     node0.prime(when(QUERY_LOCAL_QUORUM).then(unavailable(ConsistencyLevel.LOCAL_QUORUM, 2, 1)));
 
     // when executing a query.
-    ResultSet rs = sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+    ResultSet rs = sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
     // then we should get a response, and the host that returned the response should be node 0.
     assertThat(coordinatorAddress(rs.getExecutionInfo())).isEqualTo(node0.getAddress());
     // the execution info on the result set indicates there was
@@ -995,7 +995,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected an UnavailableException");
     } catch (UnavailableException ue) {
       // then we should get an unavailable exception with the host being node 1 (since it was second
@@ -1063,7 +1063,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
             .then(closeConnection(DisconnectAction.Scope.CONNECTION, CloseType.DISCONNECT)));
 
     // when executing a query.
-    ResultSet result = sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+    ResultSet result = sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
     // then we should get a response, and the execution info on the result set indicates there was
     // an error on the host that received the query.
     assertThat(result.getExecutionInfo().getErrors()).hasSize(1);
@@ -1095,7 +1095,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
   @Test
   public void should_keep_retrying_on_next_host_on_connection_error() {
     // given a request for which every node will close its connection upon receiving it.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(QUERY_LOCAL_QUORUM)
@@ -1103,7 +1103,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("AllNodesFailedException expected");
     } catch (AllNodesFailedException ex) {
       // then an AllNodesFailedException should be raised indicating that all nodes failed the
@@ -1141,7 +1141,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
 
     try {
       // when executing a non-idempotent query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
       fail("ClosedConnectionException expected");
     } catch (ClosedConnectionException ex) {
       // then a ClosedConnectionException should be raised, indicating that the connection closed
@@ -1152,7 +1152,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
       //      Node coordinator = ex.getExecutionInfo().getCoordinator();
       //      assertThat(coordinator).isNotNull();
       //      assertThat(coordinator.getEndPoint().resolve())
-      //          .isEqualTo(SIMULACRON_RULE.cluster().node(0).getAddress());
+      //          .isEqualTo(SIMULACRON_EXTENSION.cluster().node(0).getAddress());
     }
 
     // should not have been retried.
@@ -1166,13 +1166,13 @@ public class ConsistencyDowngradingRetryPolicyIT {
   @Test
   public void should_keep_retrying_on_next_host_on_error_response() {
     // given every node responding with a server error.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when(QUERY_LOCAL_QUORUM).then(serverError("this is a server error")));
 
     try {
       // when executing a query.
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected an AllNodesFailedException");
     } catch (AllNodesFailedException e) {
       // then we should get an all nodes failed exception, indicating the query was tried each node.
@@ -1206,7 +1206,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
   @Test
   public void should_not_retry_on_next_host_on_error_response_if_write_failure() {
     // given every node responding with a write failure.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(QUERY_LOCAL_QUORUM)
@@ -1215,7 +1215,7 @@ public class ConsistencyDowngradingRetryPolicyIT {
                         ConsistencyLevel.LOCAL_QUORUM, 1, 2, ImmutableMap.of(), WriteType.SIMPLE)));
     try {
       // when executing a query
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected a WriteFailureException");
     } catch (WriteFailureException wfe) {
       // then we should get a write failure exception with the host being node 1 (since it was
@@ -1251,14 +1251,14 @@ public class ConsistencyDowngradingRetryPolicyIT {
   @Test
   public void should_not_retry_on_next_host_on_error_response_if_read_failure() {
     // given every node responding with a read failure.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(
             when(QUERY_LOCAL_QUORUM)
                 .then(readFailure(ConsistencyLevel.LOCAL_QUORUM, 1, 2, ImmutableMap.of(), true)));
     try {
       // when executing a query
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM);
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM);
       fail("Expected a ReadFailureException");
     } catch (ReadFailureException rfe) {
       // then we should get a read failure exception with the host being node 1 (since it was
@@ -1294,13 +1294,13 @@ public class ConsistencyDowngradingRetryPolicyIT {
   @Test
   public void should_not_retry_on_next_host_on_error_response_if_non_idempotent() {
     // given every node responding with a server error.
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .prime(when(QUERY_LOCAL_QUORUM).then(serverError("this is a server error")));
 
     try {
       // when executing a query that is not idempotent
-      sessionRule.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
+      sessionExtension.session().execute(STATEMENT_LOCAL_QUORUM.setIdempotent(false));
       fail("Expected a ServerError");
     } catch (ServerError e) {
       // then should get a server error from first host.

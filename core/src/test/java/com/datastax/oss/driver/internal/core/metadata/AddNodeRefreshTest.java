@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.metadata;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
@@ -30,13 +31,13 @@ import java.net.InetSocketAddress;
 import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class AddNodeRefreshTest {
 
   @Mock private InternalDriverContext context;
@@ -45,10 +46,10 @@ public class AddNodeRefreshTest {
 
   private DefaultNode node1;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(context.getMetricsFactory()).thenReturn(metricsFactory);
-    when(context.getChannelFactory()).thenReturn(channelFactory);
+    lenient().when(context.getChannelFactory()).thenReturn(channelFactory);
     node1 = TestNodeFactory.newNode(1, context);
   }
 

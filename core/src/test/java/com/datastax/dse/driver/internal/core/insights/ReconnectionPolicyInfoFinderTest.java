@@ -29,7 +29,7 @@ import com.datastax.oss.driver.internal.core.connection.ConstantReconnectionPoli
 import com.datastax.oss.driver.internal.core.connection.ExponentialReconnectionPolicy;
 import java.time.Duration;
 import org.assertj.core.data.MapEntry;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ReconnectionPolicyInfoFinderTest {
 

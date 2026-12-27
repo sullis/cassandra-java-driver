@@ -19,23 +19,26 @@ package com.datastax.oss.driver;
 
 import static org.assertj.core.api.Assertions.fail;
 
-import org.junit.runner.Description;
-import org.junit.runner.notification.RunListener;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
- * Common parent of all driver tests, to store common configuration and perform sanity checks.
+ * Fails any test that leaves the current thread interrupted.
  *
- * @see "maven-surefire-plugin configuration in pom.xml"
+ * <p>If a test interrupted the main thread silently, this can make later tests fail. Instead, we
+ * fail the test and clear the interrupt status.
+ *
+ * <p>Registered for all core tests through {@code
+ * META-INF/services/org.junit.jupiter.api.extension.Extension}, with extension auto-detection
+ * enabled in the surefire configuration.
  */
-public class DriverRunListener extends RunListener {
+public class InterruptedThreadCheckExtension implements AfterEachCallback {
 
   @Override
-  public void testFinished(Description description) throws Exception {
-    // If a test interrupted the main thread silently, this can make later tests fail. Instead, we
-    // fail the test and clear the interrupt status.
+  public void afterEach(ExtensionContext context) {
     // Note: Thread.interrupted() also clears the flag, which is what we want.
     if (Thread.interrupted()) {
-      fail(description.getMethodName() + " interrupted the main thread");
+      fail(context.getDisplayName() + " interrupted the main thread");
     }
   }
 }

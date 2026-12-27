@@ -37,7 +37,7 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import java.util.Optional;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 /**
@@ -116,16 +116,22 @@ public class DefaultProtocolVersionRegistryTest {
         .isEqualTo(ProtocolVersion.V3);
   }
 
-  @Test(expected = UnsupportedProtocolVersionException.class)
+  @Test
   public void should_fail_to_pick_highest_common_when_one_node_is_dse_4_6() {
-    registry.highestCommon(
-        ImmutableList.of(mockDseNode("4.6"), mockDseNode("5.1"), mockDseNode("6.1")));
+    assertThatThrownBy(
+            () ->
+                registry.highestCommon(
+                    ImmutableList.of(mockDseNode("4.6"), mockDseNode("5.1"), mockDseNode("6.1"))))
+        .isInstanceOf(UnsupportedProtocolVersionException.class);
   }
 
-  @Test(expected = UnsupportedProtocolVersionException.class)
+  @Test
   public void should_fail_to_pick_highest_common_when_one_node_is_2_0() {
-    registry.highestCommon(
-        ImmutableList.of(mockCassandraNode("3.0.0"), mockCassandraNode("2.0.9")));
+    assertThatThrownBy(
+            () ->
+                registry.highestCommon(
+                    ImmutableList.of(mockCassandraNode("3.0.0"), mockCassandraNode("2.0.9"))))
+        .isInstanceOf(UnsupportedProtocolVersionException.class);
   }
 
   @Test

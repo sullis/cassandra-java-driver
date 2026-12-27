@@ -29,8 +29,8 @@ import com.datastax.oss.protocol.internal.FrameCodec;
 import com.datastax.oss.protocol.internal.response.AuthSuccess;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class FrameDecoderTest extends ChannelHandlerTestBase {
   // A valid binary payload for a response frame.
@@ -52,7 +52,7 @@ public class FrameDecoderTest extends ChannelHandlerTestBase {
 
   private FrameCodec<ByteBuf> frameCodec;
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

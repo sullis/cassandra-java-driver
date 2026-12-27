@@ -23,19 +23,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.shaded.guava.common.collect.Lists;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class TimestampCodecTest extends CodecTestBase<Instant> {
 
   public TimestampCodecTest() {
@@ -57,14 +54,15 @@ public class TimestampCodecTest extends CodecTestBase<Instant> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x0000000000000000" + "0000");
+    assertThatThrownBy(() -> decode("0x0000000000000000" + "0000"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -77,7 +75,6 @@ public class TimestampCodecTest extends CodecTestBase<Instant> {
     assertThat(format(null)).isEqualTo("NULL");
   }
 
-  @DataProvider
   public static Iterable<ZoneId> timeZones() {
     return Lists.newArrayList(
         ZoneId.systemDefault(),
@@ -87,8 +84,8 @@ public class TimestampCodecTest extends CodecTestBase<Instant> {
         ZoneId.of("GMT+7"));
   }
 
-  @Test
-  @UseDataProvider("timeZones")
+  @ParameterizedTest
+  @MethodSource("timeZones")
   public void should_parse(ZoneId defaultTimeZone) {
     TimestampCodec codec = new TimestampCodec(defaultTimeZone);
 

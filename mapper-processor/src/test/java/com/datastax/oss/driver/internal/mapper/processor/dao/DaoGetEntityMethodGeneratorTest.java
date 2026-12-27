@@ -26,25 +26,20 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoGetEntityMethodGeneratorTest extends DaoMethodGeneratorTest {
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(String expectedError, MethodSpec method) {
     super.should_fail_with_expected_error(expectedError, method);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     return new Object[][] {
       {

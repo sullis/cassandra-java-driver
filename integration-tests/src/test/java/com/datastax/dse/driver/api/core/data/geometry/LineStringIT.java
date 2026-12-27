@@ -24,27 +24,29 @@ import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.util.Lists;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(type = BackendType.DSE, minInclusive = "5.0")
 public class LineStringIT extends GeometryIT<LineString> {
 
-  private static CcmRule ccm = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static CcmExtension ccm = CcmExtension.getInstance();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccm).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccm).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccm).build();
 
   private static final String LINE_STRING_TYPE = "LineStringType";
 
@@ -61,19 +63,19 @@ public class LineStringIT extends GeometryIT<LineString> {
                 Point.fromCoordinates(0, 10),
                 Point.fromCoordinates(10, 5))),
         LineString.class,
-        sessionRule);
+        sessionExtension);
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void initialize() {
-    onTestContextInitialized(LINE_STRING_TYPE, sessionRule);
+    onTestContextInitialized(LINE_STRING_TYPE, sessionExtension);
   }
 
   @Test
   public void should_insert_and_retrieve_empty_linestring() {
     LineString empty = LineString.fromWellKnownText("LINESTRING EMPTY");
     UUID key = Uuids.random();
-    sessionRule
+    sessionExtension
         .session()
         .execute(
             SimpleStatement.builder("INSERT INTO tbl (k, g) VALUES (?, ?)")
@@ -81,7 +83,7 @@ public class LineStringIT extends GeometryIT<LineString> {
                 .build());
 
     ResultSet result =
-        sessionRule
+        sessionExtension
             .session()
             .execute(
                 SimpleStatement.builder("SELECT g from tbl where k=?")

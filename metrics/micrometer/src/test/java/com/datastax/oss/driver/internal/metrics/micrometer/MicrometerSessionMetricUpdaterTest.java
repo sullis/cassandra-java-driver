@@ -35,9 +35,6 @@ import com.datastax.oss.driver.internal.core.metrics.DefaultMetricId;
 import com.datastax.oss.driver.internal.core.metrics.MetricId;
 import com.datastax.oss.driver.internal.core.metrics.MetricIdGenerator;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.distribution.HistogramSnapshot;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -46,16 +43,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class MicrometerSessionMetricUpdaterTest {
 
   private static final MetricId METRIC_ID = new DefaultMetricId("irrelevant", ImmutableMap.of());
 
-  @Test
-  @UseDataProvider(value = "timerMetrics")
+  @ParameterizedTest
+  @MethodSource("timerMetrics")
   public void should_create_timer(
       SessionMetric metric,
       DriverOption lowest,
@@ -109,8 +105,8 @@ public class MicrometerSessionMetricUpdaterTest {
             valuePercentile -> assertThat(valuePercentile.percentile()).isEqualTo(0.99));
   }
 
-  @Test
-  @UseDataProvider(value = "timerMetrics")
+  @ParameterizedTest
+  @MethodSource("timerMetrics")
   public void should_not_create_sla_percentiles(
       SessionMetric metric,
       DriverOption lowest,
@@ -132,6 +128,8 @@ public class MicrometerSessionMetricUpdaterTest {
     when(context.getMetricIdGenerator()).thenReturn(generator);
     when(profile.getDuration(DefaultDriverOption.METRICS_NODE_EXPIRE_AFTER))
         .thenReturn(Duration.ofHours(1));
+    when(profile.getDuration(lowest)).thenReturn(Duration.ofMillis(10));
+    when(profile.getDuration(highest)).thenReturn(Duration.ofSeconds(1));
     when(profile.isDefined(sla)).thenReturn(false);
     when(profile.getDurationList(sla))
         .thenReturn(Arrays.asList(Duration.ofMillis(100), Duration.ofMillis(500)));
@@ -158,7 +156,6 @@ public class MicrometerSessionMetricUpdaterTest {
     assertThat(snapshot.percentileValues()).hasSize(0);
   }
 
-  @DataProvider
   public static Object[][] timerMetrics() {
     return new Object[][] {
       {

@@ -19,20 +19,16 @@ package com.datastax.dse.driver.internal.core.insights;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class AddressFormatterTest {
 
-  @Test
-  @UseDataProvider("addressesProvider")
+  @ParameterizedTest
+  @MethodSource("addressesProvider")
   public void should_format_addresses(Object address, String expected) {
     // when
     String result = AddressFormatter.nullSafeToString(address);
@@ -41,7 +37,6 @@ public class AddressFormatterTest {
     assertThat(result).isEqualTo(expected);
   }
 
-  @DataProvider
   public static Object[][] addressesProvider() throws UnknownHostException {
     return new Object[][] {
       {new InetSocketAddress(8888), "0.0.0.0:8888"},

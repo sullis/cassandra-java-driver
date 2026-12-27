@@ -23,19 +23,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.datastax.oss.driver.api.core.type.codec.ExtraTypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import com.datastax.oss.driver.internal.core.type.codec.CodecTestBase;
-import com.datastax.oss.driver.internal.core.type.codec.TimestampCodecTest;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class LocalTimestampCodecTest extends CodecTestBase<LocalDateTime> {
 
   @Test
@@ -58,16 +55,24 @@ public class LocalTimestampCodecTest extends CodecTestBase<LocalDateTime> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_not_enough_bytes() {
-    codec = ExtraTypeCodecs.LOCAL_TIMESTAMP_SYSTEM;
-    decode("0x0000");
+    assertThatThrownBy(
+            () -> {
+              codec = ExtraTypeCodecs.LOCAL_TIMESTAMP_SYSTEM;
+              decode("0x0000");
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    codec = ExtraTypeCodecs.LOCAL_TIMESTAMP_SYSTEM;
-    decode("0x0000000000000000" + "0000");
+    assertThatThrownBy(
+            () -> {
+              codec = ExtraTypeCodecs.LOCAL_TIMESTAMP_SYSTEM;
+              decode("0x0000000000000000" + "0000");
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -80,8 +85,8 @@ public class LocalTimestampCodecTest extends CodecTestBase<LocalDateTime> {
     assertThat(format(null)).isEqualTo("NULL");
   }
 
-  @Test
-  @UseDataProvider(value = "timeZones", location = TimestampCodecTest.class)
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.internal.core.type.codec.TimestampCodecTest#timeZones")
   public void should_parse(ZoneId defaultTimeZone) {
     codec = ExtraTypeCodecs.localTimestampAt(defaultTimeZone);
 

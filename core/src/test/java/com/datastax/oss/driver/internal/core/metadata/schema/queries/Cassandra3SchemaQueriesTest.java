@@ -32,12 +32,12 @@ import java.util.Collections;
 import java.util.Queue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingDeque;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class Cassandra3SchemaQueriesTest extends SchemaQueriesTest {
 
-  @Before
+  @BeforeEach
   @Override
   public void setup() {
     super.setup();

@@ -18,10 +18,11 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DoubleCodecTest extends CodecTestBase<Double> {
 
@@ -44,9 +45,9 @@ public class DoubleCodecTest extends CodecTestBase<Double> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x0000");
+    assertThatThrownBy(() -> decode("0x0000")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -64,9 +65,9 @@ public class DoubleCodecTest extends CodecTestBase<Double> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a double");
+    assertThatThrownBy(() -> parse("not a double")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

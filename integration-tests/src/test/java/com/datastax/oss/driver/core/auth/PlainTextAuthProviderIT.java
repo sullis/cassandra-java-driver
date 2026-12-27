@@ -17,6 +17,8 @@
  */
 package com.datastax.oss.driver.core.auth;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.datastax.oss.driver.api.core.AllNodesFailedException;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
@@ -25,27 +27,27 @@ import com.datastax.oss.driver.api.core.auth.ProgrammaticPlainTextAuthProvider;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.session.SessionBuilder;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
 import com.datastax.oss.driver.internal.core.auth.PlainTextAuthProvider;
 import com.datastax.oss.driver.shaded.guava.common.util.concurrent.Uninterruptibles;
 import java.util.concurrent.TimeUnit;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class PlainTextAuthProviderIT {
 
-  @ClassRule
-  public static final CustomCcmRule CCM_RULE =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  public static final CustomCcmExtension CCM_EXTENSION =
+      CustomCcmExtension.builder()
           .withCassandraConfiguration("authenticator", "PasswordAuthenticator")
           .withJvmArgs("-Dcassandra.superuser_setup_delay_ms=0")
           .build();
 
-  @BeforeClass
+  @BeforeAll
   public static void sleepForAuth() {
-    if (CCM_RULE.getCassandraVersion().compareTo(Version.V2_2_0) < 0) {
+    if (CCM_EXTENSION.getCassandraVersion().compareTo(Version.V2_2_0) < 0) {
       // Sleep for 1 second to allow C* auth to do its work.  This is only needed for 2.1
       Uninterruptibles.sleepUninterruptibly(1, TimeUnit.SECONDS);
     }
@@ -59,7 +61,7 @@ public class PlainTextAuthProviderIT {
             .withString(DefaultDriverOption.AUTH_PROVIDER_USER_NAME, "cassandra")
             .withString(DefaultDriverOption.AUTH_PROVIDER_PASSWORD, "cassandra")
             .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
+    try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
       session.execute("select * from system.local");
     }
   }
@@ -69,7 +71,7 @@ public class PlainTextAuthProviderIT {
 
     SessionBuilder<?, ?> builder =
         SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
+            .addContactEndPoints(CCM_EXTENSION.getContactPoints())
             .withAuthCredentials("cassandra", "cassandra");
 
     try (CqlSession session = (CqlSession) builder.build()) {
@@ -83,7 +85,7 @@ public class PlainTextAuthProviderIT {
     AuthProvider authProvider = new ProgrammaticPlainTextAuthProvider("cassandra", "cassandra");
     SessionBuilder<?, ?> builder =
         SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
+            .addContactEndPoints(CCM_EXTENSION.getContactPoints())
             // Open more than one connection in order to validate that the provider is creating
             // valid Credentials for every invocation of PlainTextAuthProviderBase.getCredentials.
             .withConfigLoader(
@@ -97,49 +99,66 @@ public class PlainTextAuthProviderIT {
     }
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_with_invalid_credentials() {
-    DriverConfigLoader loader =
-        SessionUtils.configLoaderBuilder()
-            .withClass(DefaultDriverOption.AUTH_PROVIDER_CLASS, PlainTextAuthProvider.class)
-            .withString(DefaultDriverOption.AUTH_PROVIDER_USER_NAME, "baduser")
-            .withString(DefaultDriverOption.AUTH_PROVIDER_PASSWORD, "badpass")
-            .build();
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE, loader)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              DriverConfigLoader loader =
+                  SessionUtils.configLoaderBuilder()
+                      .withClass(
+                          DefaultDriverOption.AUTH_PROVIDER_CLASS, PlainTextAuthProvider.class)
+                      .withString(DefaultDriverOption.AUTH_PROVIDER_USER_NAME, "baduser")
+                      .withString(DefaultDriverOption.AUTH_PROVIDER_PASSWORD, "badpass")
+                      .build();
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION, loader)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_with_invalid_programmatic_credentials() {
-    SessionBuilder<?, ?> builder =
-        SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
-            .withAuthCredentials("baduser", "badpass");
+    assertThatThrownBy(
+            () -> {
+              SessionBuilder<?, ?> builder =
+                  SessionUtils.baseBuilder()
+                      .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                      .withAuthCredentials("baduser", "badpass");
 
-    try (CqlSession session = (CqlSession) builder.build()) {
-      session.execute("select * from system.local");
-    }
+              try (CqlSession session = (CqlSession) builder.build()) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_with_invalid_programmatic_provider() {
+    assertThatThrownBy(
+            () -> {
+              AuthProvider authProvider =
+                  new ProgrammaticPlainTextAuthProvider("baduser", "badpass");
+              SessionBuilder<?, ?> builder =
+                  SessionUtils.baseBuilder()
+                      .addContactEndPoints(CCM_EXTENSION.getContactPoints())
+                      .withAuthProvider(authProvider);
 
-    AuthProvider authProvider = new ProgrammaticPlainTextAuthProvider("baduser", "badpass");
-    SessionBuilder<?, ?> builder =
-        SessionUtils.baseBuilder()
-            .addContactEndPoints(CCM_RULE.getContactPoints())
-            .withAuthProvider(authProvider);
-
-    try (CqlSession session = (CqlSession) builder.build()) {
-      session.execute("select * from system.local");
-    }
+              try (CqlSession session = (CqlSession) builder.build()) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 
-  @Test(expected = AllNodesFailedException.class)
+  @Test
   public void should_not_connect_without_credentials() {
-    try (CqlSession session = SessionUtils.newSession(CCM_RULE)) {
-      session.execute("select * from system.local");
-    }
+    assertThatThrownBy(
+            () -> {
+              try (CqlSession session = SessionUtils.newSession(CCM_EXTENSION)) {
+                session.execute("select * from system.local");
+              }
+            })
+        .isInstanceOf(AllNodesFailedException.class);
   }
 }

@@ -30,9 +30,9 @@ import com.datastax.oss.driver.api.core.config.DriverConfig;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import java.time.Duration;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -52,7 +52,7 @@ abstract class MonotonicTimestampGeneratorTestBase {
 
   private Logger logger;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -71,7 +71,7 @@ abstract class MonotonicTimestampGeneratorTestBase {
     logger.addAppender(appender);
   }
 
-  @After
+  @AfterEach
   public void teardown() {
     logger.detachAppender(appender);
   }

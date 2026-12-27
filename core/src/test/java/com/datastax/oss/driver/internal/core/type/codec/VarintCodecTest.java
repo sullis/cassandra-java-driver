@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.math.BigInteger;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class VarintCodecTest extends CodecTestBase<BigInteger> {
 
@@ -60,9 +61,9 @@ public class VarintCodecTest extends CodecTestBase<BigInteger> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a varint");
+    assertThatThrownBy(() -> parse("not a varint")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

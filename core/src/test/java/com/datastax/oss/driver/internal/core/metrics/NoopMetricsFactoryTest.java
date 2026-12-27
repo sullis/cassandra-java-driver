@@ -30,12 +30,9 @@ import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.internal.core.util.LoggerTest;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import java.util.Collections;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 
-@RunWith(DataProviderRunner.class)
 public class NoopMetricsFactoryTest {
 
   @Test

@@ -43,15 +43,12 @@ import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
-@RunWith(DataProviderRunner.class)
 public class ExecutionProfilesInfoFinderTest {
 
   @Test
@@ -88,8 +85,8 @@ public class ExecutionProfilesInfoFinderTest {
                     ImmutableMap.of("source", "src-graph"))));
   }
 
-  @Test
-  @UseDataProvider("executionProfileProvider")
+  @ParameterizedTest
+  @MethodSource("executionProfileProvider")
   public void should_include_info_about_default_profile_and_only_difference_for_specific_profile(
       DriverExecutionProfile nonDefaultExecutionProfile, SpecificExecutionProfile expected) {
     // given
@@ -126,7 +123,6 @@ public class ExecutionProfilesInfoFinderTest {
                 expected));
   }
 
-  @DataProvider
   public static Object[][] executionProfileProvider() {
     return new Object[][] {
       {

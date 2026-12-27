@@ -18,20 +18,15 @@
 package com.datastax.dse.driver.internal.core.type.codec.geometry;
 
 import com.datastax.dse.driver.api.core.data.geometry.Point;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PointCodecTest extends GeometryCodecTest<Point, PointCodec> {
 
   public PointCodecTest() {
     super(new PointCodec());
   }
 
-  @DataProvider
   public static Object[][] serde() {
     return new Object[][] {
       {null, null},
@@ -40,7 +35,6 @@ public class PointCodecTest extends GeometryCodecTest<Point, PointCodec> {
     };
   }
 
-  @DataProvider
   public static Object[][] format() {
     return new Object[][] {
       {null, "NULL"},
@@ -49,7 +43,6 @@ public class PointCodecTest extends GeometryCodecTest<Point, PointCodec> {
     };
   }
 
-  @DataProvider
   public static Object[][] parse() {
     return new Object[][] {
       {null, null},
@@ -64,15 +57,15 @@ public class PointCodecTest extends GeometryCodecTest<Point, PointCodec> {
     };
   }
 
-  @Test
-  @UseDataProvider("format")
+  @ParameterizedTest
+  @MethodSource("format")
   @Override
   public void should_format(Point input, String expected) {
     super.should_format(input, expected);
   }
 
-  @Test
-  @UseDataProvider("parse")
+  @ParameterizedTest
+  @MethodSource("parse")
   @Override
   public void should_parse(String input, Point expected) {
     super.should_parse(input, expected);

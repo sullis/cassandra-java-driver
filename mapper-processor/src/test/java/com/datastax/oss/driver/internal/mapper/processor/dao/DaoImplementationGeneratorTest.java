@@ -35,17 +35,14 @@ import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeSpec;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collections;
 import java.util.UUID;
 import javax.lang.model.element.Modifier;
 import javax.tools.StandardLocation;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoImplementationGeneratorTest extends DaoMethodGeneratorTest {
 
   private static final ClassName REACTIVE_RESULT_CLASS_NAME =
@@ -110,8 +107,8 @@ public class DaoImplementationGeneratorTest extends DaoMethodGeneratorTest {
     assertGeneratedFileContains(compilation, "LOG.debug(\"[{}] Preparing query `{}` for method");
   }
 
-  @Test
-  @UseDataProvider("disabledLoggingOptions")
+  @ParameterizedTest
+  @MethodSource("disabledLoggingOptions")
   public void should_compile_with_logging_disabled(Iterable<?> options) {
     Compilation compilation =
         compileWithMapperProcessor(
@@ -297,7 +294,6 @@ public class DaoImplementationGeneratorTest extends DaoMethodGeneratorTest {
         .contains(string);
   }
 
-  @DataProvider
   public static Object[][] disabledLoggingOptions() {
     return new Object[][] {
       {Collections.singletonList("-Acom.datastax.oss.driver.mapper.logs.enabled=false")},

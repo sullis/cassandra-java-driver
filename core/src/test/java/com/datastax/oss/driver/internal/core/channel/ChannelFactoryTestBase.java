@@ -41,7 +41,6 @@ import com.datastax.oss.protocol.internal.Message;
 import com.datastax.oss.protocol.internal.request.Options;
 import com.datastax.oss.protocol.internal.request.Startup;
 import com.datastax.oss.protocol.internal.response.Ready;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
@@ -60,9 +59,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Exchanger;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.stubbing.Answer;
@@ -80,7 +78,6 @@ import org.mockito.stubbing.Answer;
  * writeInboundFrame (for instance the position of the connection in creation order) to specify
  * which instance to use.
  */
-@RunWith(DataProviderRunner.class)
 public abstract class ChannelFactoryTestBase {
   static final EndPoint SERVER_ADDRESS =
       new LocalEndPoint(ChannelFactoryTestBase.class.getSimpleName() + "-server");
@@ -108,7 +105,7 @@ public abstract class ChannelFactoryTestBase {
   // The channel to send responses to the last open connection
   private volatile LocalChannel serverResponseChannel;
 
-  @Before
+  @BeforeEach
   public void setup() throws InterruptedException {
     MockitoAnnotations.initMocks(this);
 
@@ -283,7 +280,7 @@ public abstract class ChannelFactoryTestBase {
     }
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws InterruptedException {
     serverAcceptChannel.close();
 

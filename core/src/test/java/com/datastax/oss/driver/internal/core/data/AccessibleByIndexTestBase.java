@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.api.core.DefaultProtocolVersion;
@@ -42,8 +43,8 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.protocol.internal.util.Bytes;
 import java.nio.ByteBuffer;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -61,7 +62,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
   protected TypeCodec<Double> doubleCodec;
   protected TypeCodec<String> textCodec;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -121,7 +122,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     t = t.setBytesUnsafe(0, Bytes.fromHexString("0x00000001"));
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(0)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -135,7 +136,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     t = t.setToNull(0);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(t.getBytesUnsafe(0)).isNull();
   }
 
@@ -182,7 +183,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     t = t.set(0, "1", intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).encode("1", ProtocolVersion.DEFAULT);
     assertThat(t.getBytesUnsafe(0)).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
@@ -225,12 +226,15 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     verify(codecRegistry).codecFor(DataTypes.TEXT, "foo");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_set_values_in_bulk_when_too_many_values() {
-    newInstance(
-        ImmutableList.of(DataTypes.TEXT, DataTypes.INT),
-        ImmutableList.of("foo", 1, "bar"),
-        attachmentPoint);
+    assertThatThrownBy(
+            () ->
+                newInstance(
+                    ImmutableList.of(DataTypes.TEXT, DataTypes.INT),
+                    ImmutableList.of("foo", 1, "bar"),
+                    attachmentPoint))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -273,7 +277,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     ByteBuffer bytes = t.getBytesUnsafe(0);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(bytes).isEqualTo(Bytes.fromHexString("0x00000001"));
   }
 
@@ -287,7 +291,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     boolean isNull = t.isNull(0);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     assertThat(isNull).isTrue();
   }
 
@@ -337,7 +341,7 @@ public abstract class AccessibleByIndexTestBase<T extends GettableByIndex & Sett
     String s = t.get(0, intToStringCodec);
 
     // Then
-    verifyZeroInteractions(codecRegistry);
+    verifyNoMoreInteractions(codecRegistry);
     verify(intToStringCodec).decode(any(ByteBuffer.class), eq(ProtocolVersion.DEFAULT));
     assertThat(s).isEqualTo("1");
   }

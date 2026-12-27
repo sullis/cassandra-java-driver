@@ -30,8 +30,8 @@ import com.datastax.oss.driver.internal.core.util.CountingIterator;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -42,7 +42,7 @@ public class DefaultContinuousAsyncResultSetTest {
   @Mock private ContinuousCqlRequestHandler handler;
   @Mock private CountingIterator<Row> rows;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
   }

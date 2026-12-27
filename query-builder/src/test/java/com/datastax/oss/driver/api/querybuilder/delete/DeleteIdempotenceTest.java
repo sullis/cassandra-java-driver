@@ -24,7 +24,7 @@ import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.function;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal;
 import static com.datastax.oss.driver.api.querybuilder.QueryBuilder.raw;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DeleteIdempotenceTest {
 

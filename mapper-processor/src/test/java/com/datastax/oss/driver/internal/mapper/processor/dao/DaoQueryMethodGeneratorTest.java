@@ -20,25 +20,20 @@ package com.datastax.oss.driver.internal.mapper.processor.dao;
 import com.datastax.oss.driver.api.mapper.annotations.Query;
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.MethodSpec;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.UUID;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DaoQueryMethodGeneratorTest extends DaoMethodGeneratorTest {
 
-  @Test
+  @ParameterizedTest
   @Override
-  @UseDataProvider("invalidSignatures")
+  @MethodSource("invalidSignatures")
   public void should_fail_with_expected_error(String expectedError, MethodSpec method) {
     super.should_fail_with_expected_error(expectedError, method);
   }
 
-  @DataProvider
   public static Object[][] invalidSignatures() {
     // Not many error cases to cover, the return type/parameters are pretty open
     return new Object[][] {

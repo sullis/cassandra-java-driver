@@ -40,12 +40,11 @@ import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
 import com.datastax.oss.driver.api.mapper.annotations.Select;
 import com.datastax.oss.driver.api.mapper.annotations.SetEntity;
 import com.datastax.oss.driver.api.mapper.entity.saving.NullSavingStrategy;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
@@ -55,28 +54,29 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.util.Lists;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Tests that entities with UDTs nested at various levels are properly mapped. */
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 @BackendRequirement(
     type = BackendType.CASSANDRA,
     minInclusive = "2.2",
     description = "support for unset values")
 public class NestedUdtIT {
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION).build();
 
   private static final UUID CONTAINER_ID = UUID.randomUUID();
 
@@ -116,9 +116,9 @@ public class NestedUdtIT {
 
   private static ContainerDao containerDao;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     SchemaChangeSynchronizer.withLock(
         () -> {
@@ -142,7 +142,7 @@ public class NestedUdtIT {
                       + ")")) {
             session.execute(
                 SimpleStatement.builder(query)
-                    .setExecutionProfile(SESSION_RULE.slowProfile())
+                    .setExecutionProfile(SESSION_EXTENSION.slowProfile())
                     .build());
           }
         });
@@ -161,15 +161,15 @@ public class NestedUdtIT {
             Lists.newArrayList(type1Partial.newValue("a"), type1Partial.newValue("b"))));
 
     UdtsMapper udtsMapper = new NestedUdtIT_UdtsMapperBuilder(session).build();
-    containerDao = udtsMapper.containerDao(SESSION_RULE.keyspace());
+    containerDao = udtsMapper.containerDao(SESSION_EXTENSION.keyspace());
   }
 
-  @Before
+  @BeforeEach
   public void clearContainerData() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     session.execute(
         SimpleStatement.builder("TRUNCATE container")
-            .setExecutionProfile(SESSION_RULE.slowProfile())
+            .setExecutionProfile(SESSION_EXTENSION.slowProfile())
             .build());
   }
 
@@ -213,7 +213,7 @@ public class NestedUdtIT {
 
   @Test
   public void should_get_entity_from_complete_row() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     containerDao.save(SAMPLE_CONTAINER);
     ResultSet rs =
         session.execute(
@@ -227,7 +227,7 @@ public class NestedUdtIT {
 
   @Test
   public void should_not_get_entity_from_partial_row_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     containerDao.save(SAMPLE_CONTAINER);
     ResultSet rs =
         session.execute(
@@ -241,7 +241,7 @@ public class NestedUdtIT {
 
   @Test
   public void should_get_entity_from_partial_row_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     ResultSet rs =
         session.execute(
             SimpleStatement.newInstance(
@@ -258,7 +258,7 @@ public class NestedUdtIT {
 
   @Test
   public void should_set_entity_on_partial_statement_builder_when_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps =
         session.prepare("INSERT INTO container_partial (id, list) VALUES (?, ?)");
     BoundStatementBuilder builder = ps.boundStatementBuilder();
@@ -269,7 +269,7 @@ public class NestedUdtIT {
 
   @Test
   public void should_not_set_entity_on_partial_statement_builder_when_not_lenient() {
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
     PreparedStatement ps = session.prepare("INSERT INTO container (id, list) VALUES (?, ?)");
     Throwable error =
         catchThrowable(() -> containerDao.set(SAMPLE_CONTAINER, ps.boundStatementBuilder()));

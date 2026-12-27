@@ -23,10 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.connection.ReconnectionPolicy.ReconnectionSchedule;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.concurrent.EventExecutor;
 import java.time.Duration;
@@ -34,13 +31,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-@RunWith(DataProviderRunner.class)
 public class ReconnectionTest {
 
   @Mock private ReconnectionSchedule reconnectionSchedule;
@@ -51,7 +48,7 @@ public class ReconnectionTest {
   private MockReconnectionTask reconnectionTask;
   private Reconnection reconnection;
 
-  @Before
+  @BeforeEach
   public void setup() {
     MockitoAnnotations.initMocks(this);
 
@@ -197,8 +194,8 @@ public class ReconnectionTest {
     verify(reconnectionSchedule).nextDelay();
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "booleans")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#booleans")
   public void should_reconnect_now_when_attempt_in_progress(boolean force) {
     // Given
     when(reconnectionSchedule.nextDelay()).thenReturn(Duration.ofNanos(1));
@@ -271,8 +268,8 @@ public class ReconnectionTest {
     assertThat(reconnection.isRunning()).isTrue();
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "booleans")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#booleans")
   public void should_stop_while_attempt_in_progress(boolean outcome) {
     // Given
     when(reconnectionSchedule.nextDelay()).thenReturn(Duration.ofNanos(1));

@@ -19,16 +19,13 @@ package com.datastax.oss.driver.internal.core.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Locale;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class IdentifierIndexTest {
   private static final CqlIdentifier Foo = CqlIdentifier.fromInternal("Foo");
   private static final CqlIdentifier foo = CqlIdentifier.fromInternal("foo");
@@ -48,8 +45,8 @@ public class IdentifierIndexTest {
     assertThat(index.firstIndexOf(CqlIdentifier.fromInternal("FOO"))).isEqualTo(-1);
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_find_first_index_of_case_insensitive_name(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -62,8 +59,8 @@ public class IdentifierIndexTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_not_find_first_index_of_nonexistent_case_insensitive_name(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -100,8 +97,8 @@ public class IdentifierIndexTest {
     assertThat(index.allIndicesOf(CqlIdentifier.fromInternal("FOO"))).isEmpty();
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_find_all_indices_of_case_insensitive_name(Locale locale) {
     Locale def = Locale.getDefault();
     try {
@@ -114,8 +111,8 @@ public class IdentifierIndexTest {
     }
   }
 
-  @Test
-  @UseDataProvider(location = TestDataProviders.class, value = "locales")
+  @ParameterizedTest
+  @MethodSource("com.datastax.oss.driver.TestDataProviders#locales")
   public void should_not_find_indices_of_nonexistent_case_insensitive_name(Locale locale) {
     Locale def = Locale.getDefault();
     try {

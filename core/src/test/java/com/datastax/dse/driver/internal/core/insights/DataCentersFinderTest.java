@@ -27,19 +27,15 @@ import com.datastax.oss.driver.api.core.loadbalancing.NodeDistance;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import com.datastax.oss.driver.shaded.guava.common.collect.Sets;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Collection;
 import java.util.Set;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DataCentersFinderTest {
 
-  @Test
-  @UseDataProvider("hostProvider")
+  @ParameterizedTest
+  @MethodSource("hostProvider")
   public void should_detect_data_centers(
       int numberOfRemoteHosts,
       String dc1,
@@ -59,7 +55,6 @@ public class DataCentersFinderTest {
     assertThat(dataCenters).isEqualTo(Sets.newHashSet(expected));
   }
 
-  @DataProvider
   public static Object[][] hostProvider() {
     return new Object[][] {
       {1, "dc1", NodeDistance.LOCAL, "dc2", NodeDistance.REMOTE, Sets.newHashSet("dc1", "dc2")},

@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.core.metadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -42,14 +43,14 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public abstract class TokenITBase {
 
   protected static final CqlIdentifier KS1 = SessionUtils.uniqueKeyspaceId();
   protected static final CqlIdentifier KS2 = SessionUtils.uniqueKeyspaceId();
 
-  // Must be called in a @BeforeClass method in each subclass (unfortunately we can't do this
+  // Must be called in a @BeforeAll method in each subclass (unfortunately we can't do this
   // automatically because it requires the session, which is not available from a static context in
   // this class).
   protected static void createSchema(CqlSession session) {
@@ -222,11 +223,15 @@ public abstract class TokenITBase {
    * @jira_ticket JAVA-312
    * @since 2.0.10, 2.1.5
    */
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_raise_exception_when_getting_token_on_non_token_column() {
-    Row row = session().execute("SELECT i FROM foo WHERE i = 1").one();
-    assertThat(row).isNotNull();
-    row.getToken(0);
+    assertThatThrownBy(
+            () -> {
+              Row row = session().execute("SELECT i FROM foo WHERE i = 1").one();
+              assertThat(row).isNotNull();
+              row.getToken(0);
+            })
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   /**

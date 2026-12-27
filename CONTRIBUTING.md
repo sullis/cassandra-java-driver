@@ -433,12 +433,12 @@ These tests can be run in parallel, to speed up the build. They either use:
 * a shared, one-node CCM cluster. Each test works in its own keyspace.
 
 The build runs them with a configurable degree of parallelism (currently 8). The shared CCM cluster
-is initialized the first time it's used, and stopped before moving on to serial tests. Note that we
-run with `parallel=classes`, which means methods within the same class never run concurrent to each
+is initialized the first time it's used, and stopped before moving on to serial tests. Note that
+only test classes run concurrently: methods within the same class never run concurrent to each
 other.
 
-To make an integration test parallelizable, annotate it with `@Category(ParallelizableTests.class)`.
-If you use CCM, it **must** be with `CcmRule`.
+To make an integration test parallelizable, annotate it with `@Tag(ParallelizableTests.TAG)`.
+If you use CCM, it **must** be with `CcmExtension`.
 
 For an example of a Simulacron-based parallelizable test, see `NodeTargetingIT`. For a CCM-based
 test, see `DirectCompressionIT`.
@@ -451,12 +451,12 @@ too resource-intensive, and too complicated to manage all the ports).
 
 The build runs them one by one, after the parallelizable tests.
 
-To make an integration test serial, do not annotate it with `@Category`. The CCM rule **must** be
-`CustomCcmRule`.
+To make an integration test serial, do not tag it. The CCM extension **must** be
+`CustomCcmExtension`.
 
 For an example, see `DefaultLoadBalancingPolicyIT`.
  
-Note: if multiple serial tests have a common "base" class, do not pull up `CustomCcmRule`, each
+Note: if multiple serial tests have a common "base" class, do not pull up `CustomCcmExtension`, each
 child class must have its own instance. Otherwise they share the same CCM instance, and the first
 one destroys it on teardown. See `TokenITBase` for how to organize code in those cases.
 
@@ -467,48 +467,55 @@ typically system properties that need to be set before initialization.
 
 The build runs them one by one, *each in its own JVM fork*, after the serial tests.
 
-To isolate an integration test, annotate it with `@Category(IsolatedTests.class)`. The CCM rule
-**must** be `CustomCcmRule`.  
+To isolate an integration test, annotate it with `@Tag(IsolatedTests.TAG)`. The CCM extension
+**must** be `CustomCcmExtension`.
 
 For an example, see `HeapCompressionIT`.
 
-#### About test rules
+#### About test extensions
 
-Do not mix `CcmRule` and `SimulacronRule` in the same test. It makes things harder to follow, and
-can be inefficient (if the `SimulacronRule` is method-level, it will create a Simulacron cluster for
-every test method, even those that only need CCM).
+The test infrastructure is made of [JUnit Jupiter extensions].
+
+Do not mix `CcmExtension` and `SimulacronExtension` in the same test. It makes things harder to
+follow, and can be inefficient (if the `SimulacronExtension` is method-level, it will create a
+Simulacron cluster for every test method, even those that only need CCM).
 
 Use the `@BackendRequirement` annotation to restrict the backend type and version. 
 Specify the Cassandra Distribution, CASSANDRA/DSE/HCD, and the version requirement.
 For example, `@BackendRequirement(type = BackendType.CASSANDRA, minInclusive = "2.2")`
 
-##### Class-level rules
+##### Class-level extensions
 
-Rules annotated with `@ClassRule` wrap the whole test class, and are reused across methods. Try to
-use this as much as possible, as it's more efficient. The fields need to be static; also make them
-final and use constant naming conventions, like `CCM_RULE`.
+Extensions registered with `@RegisterExtension` on a static field wrap the whole test class, and are
+reused across methods. Try to use this as much as possible, as it's more efficient. Make the fields
+final and use constant naming conventions, like `CCM_EXTENSION`.
 
-When you use a server rule (`CcmRule` or `SimulacronRule`) and a `SessionRule` at the same level,
-wrap them into a rule chain to ensure proper initialization order:
+When you use a server extension (`CcmExtension` or `SimulacronExtension`) and a `SessionExtension`,
+use `@Order` to ensure proper initialization order (they are torn down in reverse order):
 
 ```java
-private static final CcmRule CCM_RULE = CcmRule.getInstance();
-private static final SessionRule<CqlSession> SESSION_RULE = SessionRule.builder(CCM_RULE).build();
+@RegisterExtension
+@Order(1)
+static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-@ClassRule
-public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
+@RegisterExtension
+@Order(2)
+static final SessionExtension<CqlSession> SESSION_EXTENSION = SessionExtension.builder(CCM_EXTENSION).build();
 ```
 
-##### Method-level rules
+##### Method-level extensions
 
-Rules annotated with `@Rule` wrap each test method. Use lower-camel case for field names:
+Extensions registered with `@RegisterExtension` on an instance field wrap each test method. Use
+lower-camel case for field names:
 
 ```java
-private CcmRule ccmRule = CcmRule.getInstance();
-private SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
+@RegisterExtension
+@Order(1)
+CcmExtension ccmExtension = CcmExtension.getInstance();
 
-@ClassRule
-public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+@RegisterExtension
+@Order(2)
+SessionExtension<CqlSession> sessionExtension = SessionExtension.builder(ccmExtension).build();
 ```
 
 Only use this for:
@@ -519,5 +526,7 @@ Only use this for:
 
 ##### Mixed
 
-It's also possible to use a `@ClassRule` for CCM / Simulacron, and a `@Rule` for the session rule.
-In that case, you don't need to use a rule chain.
+It's also possible to register CCM / Simulacron on a static field, and the session on an instance
+field. The class-level extensions are always set up first.
+
+[JUnit Jupiter extensions]: https://docs.junit.org/current/user-guide/#extensions

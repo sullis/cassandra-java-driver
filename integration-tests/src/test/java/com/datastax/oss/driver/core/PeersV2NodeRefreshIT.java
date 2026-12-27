@@ -29,9 +29,9 @@ import com.datastax.oss.simulacron.common.cluster.QueryLog;
 import com.datastax.oss.simulacron.server.BoundCluster;
 import com.datastax.oss.simulacron.server.Server;
 import java.util.concurrent.ExecutionException;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 /** Test for JAVA-2654. */
 public class PeersV2NodeRefreshIT {
@@ -39,13 +39,13 @@ public class PeersV2NodeRefreshIT {
   private static Server peersV2Server;
   private static BoundCluster cluster;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     peersV2Server = Server.builder().withMultipleNodesPerIp(true).build();
     cluster = peersV2Server.register(ClusterSpec.builder().withNodes(2));
   }
 
-  @AfterClass
+  @AfterAll
   public static void tearDown() {
     if (cluster != null) {
       cluster.stop();

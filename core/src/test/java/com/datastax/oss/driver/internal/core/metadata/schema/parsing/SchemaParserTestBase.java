@@ -34,12 +34,15 @@ import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableSet;
 import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.List;
-import org.junit.Before;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-@RunWith(MockitoJUnitRunner.Silent.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+@ExtendWith(MockitoExtension.class)
 public abstract class SchemaParserTestBase {
 
   protected static final Node NODE_2_2 = mockNode(Version.V2_2_0);
@@ -49,7 +52,7 @@ public abstract class SchemaParserTestBase {
   @Mock protected InternalDriverContext context;
   @Mock protected KeyspaceFilter keyspaceFilter;
 
-  @Before
+  @BeforeEach
   public void setup() {
     when(keyspaceFilter.includes(anyString())).thenReturn(true);
   }

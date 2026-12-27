@@ -18,6 +18,7 @@
 package com.datastax.oss.driver.internal.core.config.typesafe;
 
 import static com.datastax.oss.driver.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
@@ -26,7 +27,7 @@ import com.typesafe.config.Config;
 import com.typesafe.config.ConfigFactory;
 import java.util.HashMap;
 import java.util.Map;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TypesafeDriverConfigTest {
 
@@ -43,9 +44,10 @@ public class TypesafeDriverConfigTest {
     assertThat(config).hasIntOption(MockOptions.INT2, 43);
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_if_profile_uses_default_name() {
-    parse("int1 = 42\n profiles { default { int1 = 43 } }");
+    assertThatThrownBy(() -> parse("int1 = 42\n profiles { default { int1 = 43 } }"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

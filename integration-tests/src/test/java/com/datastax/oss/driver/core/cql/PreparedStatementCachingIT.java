@@ -28,11 +28,10 @@ import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.api.core.session.ProgrammaticArguments;
 import com.datastax.oss.driver.api.core.session.SessionBuilder;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.IsolatedTests;
 import com.datastax.oss.driver.internal.core.context.DefaultDriverContext;
 import com.datastax.oss.driver.internal.core.cql.CqlPrepareAsyncProcessor;
 import com.datastax.oss.driver.internal.core.cql.CqlPrepareSyncProcessor;
@@ -58,32 +57,33 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 // These tests must be isolated because setup modifies SessionUtils.SESSION_BUILDER_CLASS_PROPERTY
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class PreparedStatementCachingIT {
 
-  private CustomCcmRule ccmRule = CustomCcmRule.builder().build();
+  @RegisterExtension
+  @Order(1)
+  private CustomCcmExtension ccmExtension = CustomCcmExtension.builder().build();
 
-  private SessionRule<CqlSession> sessionRule =
-      SessionRule.builder(ccmRule)
+  @RegisterExtension
+  @Order(2)
+  private SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 2)
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
                   .build())
           .build();
-
-  @Rule public TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
 
   private static class PreparedStatementRemovalEvent {
 
@@ -175,13 +175,13 @@ public class PreparedStatementCachingIT {
     }
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     System.setProperty(
         SessionUtils.SESSION_BUILDER_CLASS_PROPERTY, PreparedStatementCachingIT.class.getName());
   }
 
-  @AfterClass
+  @AfterAll
   public static void teardown() {
     System.clearProperty(SessionUtils.SESSION_BUILDER_CLASS_PROPERTY);
   }
@@ -308,19 +308,17 @@ public class PreparedStatementCachingIT {
   @Test
   public void should_invalidate_cache_entry_on_basic_udt_change_result_set() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationResultSetTest(
-              setupCacheEntryTestBasic, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationResultSetTest(
+                setupCacheEntryTestBasic, ImmutableSet.of("test_type_caching_2")));
   }
 
   @Test
   public void should_invalidate_cache_entry_on_basic_udt_change_variable_defs() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationVariableDefsTest(
-              setupCacheEntryTestBasic, false, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationVariableDefsTest(
+                setupCacheEntryTestBasic, false, ImmutableSet.of("test_type_caching_2")));
   }
 
   Consumer<CqlSession> setupCacheEntryTestCollection =
@@ -336,19 +334,17 @@ public class PreparedStatementCachingIT {
   @Test
   public void should_invalidate_cache_entry_on_collection_udt_change_result_set() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationResultSetTest(
-              setupCacheEntryTestCollection, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationResultSetTest(
+                setupCacheEntryTestCollection, ImmutableSet.of("test_type_caching_2")));
   }
 
   @Test
   public void should_invalidate_cache_entry_on_collection_udt_change_variable_defs() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationVariableDefsTest(
-              setupCacheEntryTestCollection, true, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationVariableDefsTest(
+                setupCacheEntryTestCollection, true, ImmutableSet.of("test_type_caching_2")));
   }
 
   Consumer<CqlSession> setupCacheEntryTestTuple =
@@ -364,19 +360,17 @@ public class PreparedStatementCachingIT {
   @Test
   public void should_invalidate_cache_entry_on_tuple_udt_change_result_set() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationResultSetTest(
-              setupCacheEntryTestTuple, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationResultSetTest(
+                setupCacheEntryTestTuple, ImmutableSet.of("test_type_caching_2")));
   }
 
   @Test
   public void should_invalidate_cache_entry_on_tuple_udt_change_variable_defs() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationVariableDefsTest(
-              setupCacheEntryTestTuple, false, ImmutableSet.of("test_type_caching_2"));
-        });
+        () ->
+            invalidationVariableDefsTest(
+                setupCacheEntryTestTuple, false, ImmutableSet.of("test_type_caching_2")));
   }
 
   Consumer<CqlSession> setupCacheEntryTestNested =
@@ -394,29 +388,27 @@ public class PreparedStatementCachingIT {
   @Test
   public void should_invalidate_cache_entry_on_nested_udt_change_result_set() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationResultSetTest(
-              setupCacheEntryTestNested,
-              ImmutableSet.of("test_type_caching_2", "test_type_caching_4"));
-        });
+        () ->
+            invalidationResultSetTest(
+                setupCacheEntryTestNested,
+                ImmutableSet.of("test_type_caching_2", "test_type_caching_4")));
   }
 
   @Test
   public void should_invalidate_cache_entry_on_nested_udt_change_variable_defs() {
     SchemaChangeSynchronizer.withLock(
-        () -> {
-          invalidationVariableDefsTest(
-              setupCacheEntryTestNested,
-              false,
-              ImmutableSet.of("test_type_caching_2", "test_type_caching_4"));
-        });
+        () ->
+            invalidationVariableDefsTest(
+                setupCacheEntryTestNested,
+                false,
+                ImmutableSet.of("test_type_caching_2", "test_type_caching_4")));
   }
 
   /* ========================= Infrastructure copied from PreparedStatementIT ========================= */
   private CqlSession sessionWithCacheSizeMetric() {
     return SessionUtils.newSession(
-        ccmRule,
-        sessionRule.keyspace(),
+        ccmExtension,
+        sessionExtension.keyspace(),
         SessionUtils.configLoaderBuilder()
             .withInt(DefaultDriverOption.REQUEST_PAGE_SIZE, 2)
             .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))

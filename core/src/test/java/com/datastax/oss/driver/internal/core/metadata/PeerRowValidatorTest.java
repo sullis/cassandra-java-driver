@@ -23,23 +23,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.datastax.oss.driver.internal.core.adminrequest.AdminRow;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PeerRowValidatorTest {
 
-  @DataProvider
   public static Object[][] nullColumnsV1() {
     return new Object[][] {
       {"rpc_address"}, {"host_id"}, {"data_center"}, {"rack"}, {"tokens"}, {"schema_version"}
     };
   }
 
-  @DataProvider
   public static Object[][] nullColumnsV2() {
     return new Object[][] {
       {"native_address"},
@@ -52,14 +47,14 @@ public class PeerRowValidatorTest {
     };
   }
 
-  @Test
-  @UseDataProvider("nullColumnsV1")
+  @ParameterizedTest
+  @MethodSource("nullColumnsV1")
   public void should_fail_for_invalid_peer_v1(String nullColumn) {
     assertThat(PeerRowValidator.isValid(mockRowV1(nullColumn))).isFalse();
   }
 
-  @Test
-  @UseDataProvider("nullColumnsV2")
+  @ParameterizedTest
+  @MethodSource("nullColumnsV2")
   public void should_fail_for_invalid_peer_v2(String nullColumn) {
     assertThat(PeerRowValidator.isValid(mockRowV2(nullColumn))).isFalse();
   }

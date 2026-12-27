@@ -21,12 +21,9 @@ import com.datastax.oss.driver.api.mapper.annotations.Dao;
 import com.datastax.oss.driver.internal.mapper.processor.dao.DaoMethodGeneratorTest;
 import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.TypeSpec;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 
-@RunWith(DataProviderRunner.class)
 public class DaoCompiledMethodGeneratorTest extends DaoMethodGeneratorTest {
 
   @Test

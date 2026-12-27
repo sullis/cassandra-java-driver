@@ -18,10 +18,11 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TextCodecTest extends CodecTestBase<String> {
 
@@ -58,9 +59,9 @@ public class TextCodecTest extends CodecTestBase<String> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a string");
+    assertThatThrownBy(() -> parse("not a string")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

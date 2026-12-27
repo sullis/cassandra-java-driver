@@ -20,19 +20,18 @@ package com.datastax.dse.driver.api.core.insights;
 import com.datastax.dse.driver.internal.core.insights.InsightsClient;
 import com.datastax.dse.driver.internal.core.insights.configuration.InsightsConfiguration;
 import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CustomCcmExtension;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendRequirement;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import io.netty.util.concurrent.DefaultEventExecutor;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @BackendRequirement(
     type = BackendType.DSE,
@@ -41,17 +40,20 @@ import org.junit.rules.TestRule;
 public class InsightsClientIT {
   private static final StackTraceElement[] EMPTY_STACK_TRACE = {};
 
-  private static CustomCcmRule ccmRule =
-      CustomCcmRule.builder()
+  @RegisterExtension
+  @Order(1)
+  private static CustomCcmExtension ccmExtension =
+      CustomCcmExtension.builder()
           .withNodes(1)
           .withJvmArgs(
               "-Dinsights.service_options_enabled=true",
               "-Dinsights.default_mode=ENABLED_WITH_LOCAL_STORAGE")
           .build();
 
-  private static SessionRule<CqlSession> sessionRule = SessionRule.builder(ccmRule).build();
-
-  @ClassRule public static TestRule chain = RuleChain.outerRule(ccmRule).around(sessionRule);
+  @RegisterExtension
+  @Order(2)
+  private static SessionExtension<CqlSession> sessionExtension =
+      SessionExtension.builder(ccmExtension).build();
 
   @Test
   public void should_send_insights_startup_event_using_client()
@@ -60,7 +62,7 @@ public class InsightsClientIT {
     InsightsClient insightsClient =
         InsightsClient.createInsightsClient(
             new InsightsConfiguration(true, 300000L, new DefaultEventExecutor()),
-            (InternalDriverContext) sessionRule.session().getContext(),
+            (InternalDriverContext) sessionExtension.session().getContext(),
             EMPTY_STACK_TRACE);
 
     // when
@@ -76,7 +78,7 @@ public class InsightsClientIT {
     InsightsClient insightsClient =
         InsightsClient.createInsightsClient(
             new InsightsConfiguration(true, 300000L, new DefaultEventExecutor()),
-            (InternalDriverContext) sessionRule.session().getContext(),
+            (InternalDriverContext) sessionExtension.session().getContext(),
             EMPTY_STACK_TRACE);
 
     // when

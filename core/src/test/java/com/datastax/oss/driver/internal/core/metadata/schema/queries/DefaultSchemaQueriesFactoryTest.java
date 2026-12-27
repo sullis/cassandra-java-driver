@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.datastax.dse.driver.api.core.metadata.DseNodeProperties;
+import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.config.DriverConfig;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
@@ -30,14 +31,10 @@ import com.datastax.oss.driver.internal.core.channel.DriverChannel;
 import com.datastax.oss.driver.internal.core.context.InternalDriverContext;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Optional;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class DefaultSchemaQueriesFactoryTest {
 
   enum Expected {
@@ -94,26 +91,24 @@ public class DefaultSchemaQueriesFactoryTest {
           .addAll(dseVersions)
           .build();
 
-  @DataProvider(format = "%m %p[1] => %p[0]")
-  public static Iterable<?> expected() {
+  public static Object[][] expected() {
 
-    return allVersions;
+    return TestDataProviders.fromRows(allVersions);
   }
 
-  @Test
-  @UseDataProvider("expected")
+  @ParameterizedTest
+  @MethodSource("expected")
   public void should_return_correct_schema_queries_impl(
       String cassandraVersion, Optional<String> dseVersion, Expected expected) {
 
     final Node mockNode = mock(Node.class);
     when(mockNode.getCassandraVersion()).thenReturn(Version.parse(cassandraVersion));
     dseVersion.ifPresent(
-        versionStr -> {
-          when(mockNode.getExtras())
-              .thenReturn(
-                  ImmutableMap.<String, Object>of(
-                      DseNodeProperties.DSE_VERSION, Version.parse(versionStr)));
-        });
+        versionStr ->
+            when(mockNode.getExtras())
+                .thenReturn(
+                    ImmutableMap.<String, Object>of(
+                        DseNodeProperties.DSE_VERSION, Version.parse(versionStr))));
 
     DefaultSchemaQueriesFactory factory = buildFactory();
 

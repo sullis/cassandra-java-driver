@@ -18,11 +18,12 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
 import java.time.LocalDate;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DateCodecTest extends CodecTestBase<LocalDate> {
 
@@ -55,9 +56,10 @@ public class DateCodecTest extends CodecTestBase<LocalDate> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_if_too_many_bytes() {
-    decode("0x00000000" + "0000");
+    assertThatThrownBy(() -> decode("0x00000000" + "0000"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -85,9 +87,9 @@ public class DateCodecTest extends CodecTestBase<LocalDate> {
     assertThat(parse(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_parse_invalid_input() {
-    parse("not a date");
+    assertThatThrownBy(() -> parse("not a date")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

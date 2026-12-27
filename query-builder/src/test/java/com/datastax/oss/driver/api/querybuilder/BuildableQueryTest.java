@@ -29,17 +29,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableMap;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class BuildableQueryTest {
 
-  @DataProvider
   public static Object[][] sampleQueries() {
     // query | values | expected CQL | expected idempotence
     return new Object[][] {
@@ -91,8 +86,8 @@ public class BuildableQueryTest {
     };
   }
 
-  @Test
-  @UseDataProvider("sampleQueries")
+  @ParameterizedTest
+  @MethodSource("sampleQueries")
   public void should_build_statement_without_values(
       BuildableQuery query,
       @SuppressWarnings("unused") Map<String, Object> boundValues,
@@ -105,8 +100,8 @@ public class BuildableQueryTest {
     assertThat(statement.getNamedValues()).isEmpty();
   }
 
-  @Test
-  @UseDataProvider("sampleQueries")
+  @ParameterizedTest
+  @MethodSource("sampleQueries")
   public void should_build_statement_with_positional_values(
       BuildableQuery query,
       Map<String, Object> boundValues,
@@ -120,8 +115,8 @@ public class BuildableQueryTest {
     assertThat(statement.getNamedValues()).isEmpty();
   }
 
-  @Test
-  @UseDataProvider("sampleQueries")
+  @ParameterizedTest
+  @MethodSource("sampleQueries")
   public void should_build_statement_with_named_values(
       BuildableQuery query,
       Map<String, Object> boundValues,
@@ -138,8 +133,8 @@ public class BuildableQueryTest {
     }
   }
 
-  @Test
-  @UseDataProvider("sampleQueries")
+  @ParameterizedTest
+  @MethodSource("sampleQueries")
   public void should_convert_to_statement_builder(
       BuildableQuery query,
       Map<String, Object> boundValues,

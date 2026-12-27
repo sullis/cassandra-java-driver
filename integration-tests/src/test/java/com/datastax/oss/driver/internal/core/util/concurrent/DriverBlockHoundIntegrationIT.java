@@ -25,15 +25,14 @@ import com.datastax.dse.driver.api.core.cql.reactive.ReactiveRow;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.IsolatedTests;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import java.util.UUID;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.blockhound.BlockHound;
@@ -46,16 +45,16 @@ import reactor.test.StepVerifier;
  * This test exercises the driver with BlockHound installed and tests that the rules defined in
  * {@link DriverBlockHoundIntegration} are being applied.
  */
-@Category(IsolatedTests.class)
+@Tag("IsolatedTests")
 public class DriverBlockHoundIntegrationIT {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(DriverBlockHoundIntegrationIT.class);
 
-  @ClassRule
-  public static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(1));
+  @RegisterExtension
+  public static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(1));
 
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
     try {
       BlockHound.install();
@@ -65,9 +64,11 @@ public class DriverBlockHoundIntegrationIT {
     }
   }
 
-  @Before
+  @BeforeEach
   public void setup() {
-    SIMULACRON_RULE.cluster().prime(when("SELECT c1, c2 FROM ks.t1").then(rows().row("foo", 42)));
+    SIMULACRON_EXTENSION
+        .cluster()
+        .prime(when("SELECT c1, c2 FROM ks.t1").then(rows().row("foo", 42)));
   }
 
   @Test
@@ -88,7 +89,7 @@ public class DriverBlockHoundIntegrationIT {
 
   @Test
   public void should_not_detect_blocking_call_on_asynchronous_execution() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       Flux<ReactiveRow> rows =
           Flux.range(0, 1000)
               .flatMap(
@@ -101,7 +102,7 @@ public class DriverBlockHoundIntegrationIT {
 
   @Test
   public void should_not_detect_blocking_call_on_asynchronous_execution_prepared() {
-    try (CqlSession session = SessionUtils.newSession(SIMULACRON_RULE)) {
+    try (CqlSession session = SessionUtils.newSession(SIMULACRON_EXTENSION)) {
       Flux<ReactiveRow> rows =
           Mono.fromCompletionStage(() -> session.prepareAsync("SELECT c1, c2 FROM ks.t1"))
               .flatMapMany(

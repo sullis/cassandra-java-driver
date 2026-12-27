@@ -27,8 +27,8 @@ import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
 import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.config.OptionsMap;
 import com.datastax.oss.driver.api.core.config.TypedDriverOption;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class CompositeDriverConfigTest {
 
@@ -37,7 +37,7 @@ public class CompositeDriverConfigTest {
   private DriverConfig compositeConfig;
   private DriverExecutionProfile compositeDefaultProfile;
 
-  @Before
+  @BeforeEach
   public void setup() {
     primaryMap = new OptionsMap();
     // We need at least one option so that the default profile exists. Do it now to avoid having to

@@ -20,26 +20,24 @@ package com.datastax.oss.driver.internal.core.cql;
 import static java.util.stream.StreamSupport.stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.datastax.oss.driver.TestDataProviders;
 import com.datastax.oss.driver.internal.core.MockPagingIterable;
 import com.datastax.oss.driver.shaded.guava.common.collect.ImmutableList;
 import com.datastax.oss.driver.shaded.guava.common.collect.Lists;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PagingIterableSpliteratorTest {
 
-  @Test
-  @UseDataProvider("splitsWithEstimatedSize")
+  @ParameterizedTest
+  @MethodSource("splitsWithEstimatedSize")
   public void should_split_with_estimated_size(
       int size, int chunkSize, List<Integer> expectedLeft, List<Integer> expectedRight) {
     // given
@@ -81,8 +79,7 @@ public class PagingIterableSpliteratorTest {
     }
   }
 
-  @DataProvider
-  public static Iterable<?> splitsWithEstimatedSize() {
+  public static Object[][] splitsWithEstimatedSize() {
     List<List<Object>> arguments = new ArrayList<>();
     arguments.add(Lists.newArrayList(0, 1, ImmutableList.of(), ImmutableList.of()));
     arguments.add(Lists.newArrayList(1, 1, ImmutableList.of(), ImmutableList.of(0)));
@@ -100,11 +97,11 @@ public class PagingIterableSpliteratorTest {
     arguments.add(
         Lists.newArrayList(
             10, 10, ImmutableList.of(), ImmutableList.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)));
-    return arguments;
+    return TestDataProviders.fromRows(arguments);
   }
 
-  @Test
-  @UseDataProvider("splitsWithUnknownSize")
+  @ParameterizedTest
+  @MethodSource("splitsWithUnknownSize")
   public void should_split_with_unknown_size(
       int size, int chunkSize, List<Integer> expectedLeft, List<Integer> expectedRight) {
     // given
@@ -140,8 +137,7 @@ public class PagingIterableSpliteratorTest {
     }
   }
 
-  @DataProvider
-  public static Iterable<?> splitsWithUnknownSize() {
+  public static Object[][] splitsWithUnknownSize() {
     List<List<Object>> arguments = new ArrayList<>();
     arguments.add(Lists.newArrayList(0, 1, ImmutableList.of(), ImmutableList.of()));
     arguments.add(Lists.newArrayList(1, 1, ImmutableList.of(0), ImmutableList.of()));
@@ -159,7 +155,7 @@ public class PagingIterableSpliteratorTest {
     arguments.add(
         Lists.newArrayList(
             10, 10, ImmutableList.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9), ImmutableList.of()));
-    return arguments;
+    return TestDataProviders.fromRows(arguments);
   }
 
   @Test
@@ -188,8 +184,8 @@ public class PagingIterableSpliteratorTest {
     assertThat(action.items).containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
   }
 
-  @Test
-  @UseDataProvider("streams")
+  @ParameterizedTest
+  @MethodSource("streams")
   public void should_consume_stream(int size, int chunkSize, boolean parallel) {
     // given
     PagingIterableSpliterator<Integer> spliterator =
@@ -203,8 +199,7 @@ public class PagingIterableSpliteratorTest {
     assertThat(count).isEqualTo(size);
   }
 
-  @DataProvider
-  public static Iterable<?> streams() {
+  public static Object[][] streams() {
     List<List<Object>> arguments = new ArrayList<>();
     arguments.add(Lists.newArrayList(10_000, 5_000, false));
     arguments.add(Lists.newArrayList(10_000, 1_000, false));
@@ -214,7 +209,7 @@ public class PagingIterableSpliteratorTest {
     arguments.add(Lists.newArrayList(10_000, 1_000, true));
     arguments.add(Lists.newArrayList(10_000, 9_999, true));
     arguments.add(Lists.newArrayList(10_000, 1, true));
-    return arguments;
+    return TestDataProviders.fromRows(arguments);
   }
 
   private static MockPagingIterable<Integer> iterableOfSize(int size) {

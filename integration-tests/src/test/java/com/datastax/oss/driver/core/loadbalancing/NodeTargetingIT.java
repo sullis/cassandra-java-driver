@@ -33,38 +33,37 @@ import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeState;
 import com.datastax.oss.driver.api.core.servererrors.UnavailableException;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
-import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronRule;
-import com.datastax.oss.driver.categories.ParallelizableTests;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
+import com.datastax.oss.driver.api.testinfra.simulacron.SimulacronExtension;
 import com.datastax.oss.simulacron.common.cluster.ClusterSpec;
 import com.datastax.oss.simulacron.common.codec.ConsistencyLevel;
 import com.datastax.oss.simulacron.server.BoundNode;
 import java.net.InetSocketAddress;
 import java.util.concurrent.TimeUnit;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class NodeTargetingIT {
 
-  private static final SimulacronRule SIMULACRON_RULE =
-      new SimulacronRule(ClusterSpec.builder().withNodes(5));
+  @RegisterExtension
+  @Order(1)
+  private static final SimulacronExtension SIMULACRON_EXTENSION =
+      new SimulacronExtension(ClusterSpec.builder().withNodes(5));
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(SIMULACRON_RULE).build();
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(SIMULACRON_EXTENSION).build();
 
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(SIMULACRON_RULE).around(SESSION_RULE);
-
-  @Before
+  @BeforeEach
   public void clear() {
-    SIMULACRON_RULE.cluster().clearLogs();
-    SIMULACRON_RULE.cluster().clearPrimes(true);
-    SIMULACRON_RULE.cluster().node(4).stop();
+    SIMULACRON_EXTENSION.cluster().clearLogs();
+    SIMULACRON_EXTENSION.cluster().clearPrimes(true);
+    SIMULACRON_EXTENSION.cluster().node(4).stop();
     await()
         .pollInterval(500, TimeUnit.MILLISECONDS)
         .atMost(5, TimeUnit.SECONDS)
@@ -81,7 +80,7 @@ public class NodeTargetingIT {
       Statement statement = SimpleStatement.newInstance("select * system.local").setNode(node);
 
       // when statement is executed
-      ResultSet result = SESSION_RULE.session().execute(statement);
+      ResultSet result = SESSION_EXTENSION.session().execute(statement);
 
       // then the query should have been sent to the configured node.
       assertThat(result.getExecutionInfo().getCoordinator()).isEqualTo(node);
@@ -91,7 +90,7 @@ public class NodeTargetingIT {
   @Test
   public void should_fail_if_node_fails_query() {
     String query = "mock";
-    SIMULACRON_RULE
+    SIMULACRON_EXTENSION
         .cluster()
         .node(3)
         .prime(when(query).then(unavailable(ConsistencyLevel.ALL, 1, 0)));
@@ -101,7 +100,7 @@ public class NodeTargetingIT {
     Statement statement = SimpleStatement.newInstance(query).setNode(node3);
     // when statement is executed an error should be raised.
     try {
-      SESSION_RULE.session().execute(statement);
+      SESSION_EXTENSION.session().execute(statement);
       fail("Should have thrown AllNodesFailedException");
     } catch (AllNodesFailedException e) {
       assertThat(e.getAllErrors().size()).isEqualTo(1);
@@ -117,7 +116,7 @@ public class NodeTargetingIT {
     Statement statement = SimpleStatement.newInstance("select * system.local").setNode(node4);
     try {
       // when statement is executed
-      SESSION_RULE.session().execute(statement);
+      SESSION_EXTENSION.session().execute(statement);
       fail("Query should have failed");
     } catch (NoNodeAvailableException e) {
       assertThat(e.getAllErrors()).isEmpty();
@@ -131,10 +130,10 @@ public class NodeTargetingIT {
   }
 
   private Node getNode(int id) {
-    BoundNode boundNode = SIMULACRON_RULE.cluster().node(id);
+    BoundNode boundNode = SIMULACRON_EXTENSION.cluster().node(id);
     assertThat(boundNode).isNotNull();
     InetSocketAddress address = (InetSocketAddress) boundNode.getAddress();
-    return SESSION_RULE
+    return SESSION_EXTENSION
         .session()
         .getMetadata()
         .findNode(address)

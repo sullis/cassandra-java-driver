@@ -27,12 +27,11 @@ import com.datastax.oss.driver.api.core.Version;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
 import com.datastax.oss.driver.api.core.metadata.schema.TableMetadata;
-import com.datastax.oss.driver.api.testinfra.ccm.CcmRule;
+import com.datastax.oss.driver.api.testinfra.ccm.CcmExtension;
 import com.datastax.oss.driver.api.testinfra.ccm.SchemaChangeSynchronizer;
 import com.datastax.oss.driver.api.testinfra.requirement.BackendType;
-import com.datastax.oss.driver.api.testinfra.session.SessionRule;
+import com.datastax.oss.driver.api.testinfra.session.SessionExtension;
 import com.datastax.oss.driver.api.testinfra.session.SessionUtils;
-import com.datastax.oss.driver.categories.ParallelizableTests;
 import com.datastax.oss.driver.internal.SerializationHelper;
 import com.datastax.oss.driver.internal.core.metadata.schema.DefaultKeyspaceMetadata;
 import com.datastax.oss.driver.internal.core.metadata.schema.DefaultTableMetadata;
@@ -48,24 +47,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.experimental.categories.Category;
-import org.junit.rules.RuleChain;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Category(ParallelizableTests.class)
+@Tag("ParallelizableTests")
 public class DescribeIT {
 
   private static final Logger LOG = LoggerFactory.getLogger(DescribeIT.class);
 
-  private static final CcmRule CCM_RULE = CcmRule.getInstance();
+  @RegisterExtension
+  @Order(1)
+  private static final CcmExtension CCM_EXTENSION = CcmExtension.getInstance();
 
-  private static final SessionRule<CqlSession> SESSION_RULE =
-      SessionRule.builder(CCM_RULE)
+  @RegisterExtension
+  @Order(2)
+  private static final SessionExtension<CqlSession> SESSION_EXTENSION =
+      SessionExtension.builder(CCM_EXTENSION)
           .withConfigLoader(
               SessionUtils.configLoaderBuilder()
                   .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(30))
@@ -73,9 +75,6 @@ public class DescribeIT {
                   .withDuration(DefaultDriverOption.METADATA_SCHEMA_WINDOW, Duration.ofSeconds(0))
                   .build())
           .build();
-
-  @ClassRule
-  public static final TestRule CHAIN = RuleChain.outerRule(CCM_RULE).around(SESSION_RULE);
 
   private static final Splitter STATEMENT_SPLITTER =
       // Use a regex to ignore semicolons in function scripts
@@ -93,12 +92,12 @@ public class DescribeIT {
   private static File scriptFile;
   private static String scriptContents;
 
-  @BeforeClass
+  @BeforeAll
   public static void setup() {
     serverVersion =
-        CCM_RULE.isDistributionOf(BackendType.CASSANDRA)
-            ? CCM_RULE.getCassandraVersion().nextStable()
-            : CCM_RULE.getDistributionVersion().nextStable();
+        CCM_EXTENSION.isDistributionOf(BackendType.CASSANDRA)
+            ? CCM_EXTENSION.getCassandraVersion().nextStable()
+            : CCM_EXTENSION.getDistributionVersion().nextStable();
 
     scriptFile = getScriptFile();
     assertThat(scriptFile).exists();
@@ -112,10 +111,13 @@ public class DescribeIT {
   @Test
   public void describe_output_should_match_creation_script() throws Exception {
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     KeyspaceMetadata keyspaceMetadata =
-        session.getMetadata().getKeyspace(SESSION_RULE.keyspace()).orElseThrow(AssertionError::new);
+        session
+            .getMetadata()
+            .getKeyspace(SESSION_EXTENSION.keyspace())
+            .orElseThrow(AssertionError::new);
     String describeOutput = keyspaceMetadata.describeWithChildren(true).trim();
 
     assertThat(describeOutput)
@@ -123,19 +125,19 @@ public class DescribeIT {
             "Describe output doesn't match create statements, "
                 + "maybe you need to add a new script in integration-tests/src/test/resources. "
                 + "Server version = %s %s, used script = %s",
-            CCM_RULE.getDistribution(), serverVersion, scriptFile)
+            CCM_EXTENSION.getDistribution(), serverVersion, scriptFile)
         .isEqualTo(scriptContents);
   }
 
   private boolean atLeastVersion(Version dseVersion, Version ossVersion) {
-    Version comparison = CCM_RULE.isDistributionOf(BackendType.DSE) ? dseVersion : ossVersion;
+    Version comparison = CCM_EXTENSION.isDistributionOf(BackendType.DSE) ? dseVersion : ossVersion;
     return serverVersion.compareTo(comparison) >= 0;
   }
 
   @Test
   public void keyspace_metadata_should_be_serializable() throws Exception {
 
-    CqlSession session = SESSION_RULE.session();
+    CqlSession session = SESSION_EXTENSION.session();
 
     Optional<KeyspaceMetadata> ksOption =
         session.getMetadata().getKeyspace(session.getKeyspace().get());
@@ -184,7 +186,8 @@ public class DescribeIT {
           logbackTestUrl);
     }
     File resourcesDir = new File(logbackTestUrl.getFile()).getParentFile();
-    File scriptsDir = new File(resourcesDir, scriptFileForBackend.get(CCM_RULE.getDistribution()));
+    File scriptsDir =
+        new File(resourcesDir, scriptFileForBackend.get(CCM_EXTENSION.getDistribution()));
     LOG.debug("Looking for a matching script in directory {}", scriptsDir);
 
     File[] candidates = scriptsDir.listFiles();
@@ -211,7 +214,8 @@ public class DescribeIT {
         .as("Could not find create script with version <= %s in %s", serverVersion, scriptsDir)
         .isNotNull();
 
-    LOG.info("Using {} to test against {} {}", bestFile, CCM_RULE.getDistribution(), serverVersion);
+    LOG.info(
+        "Using {} to test against {} {}", bestFile, CCM_EXTENSION.getDistribution(), serverVersion);
     return bestFile;
   }
 
@@ -222,7 +226,7 @@ public class DescribeIT {
       return Files.asCharSource(scriptFile, Charsets.UTF_8)
           .read()
           .trim()
-          .replaceAll("ks_0", SESSION_RULE.keyspace().asCql(true));
+          .replaceAll("ks_0", SESSION_EXTENSION.keyspace().asCql(true));
     } catch (IOException ioe) {
       fail("Exception reading script file " + scriptFile, ioe);
       return null;
@@ -237,7 +241,7 @@ public class DescribeIT {
           for (int i = 1; i < statements.size(); i++) {
             String statement = statements.get(i);
             try {
-              SESSION_RULE.session().execute(statement);
+              SESSION_EXTENSION.session().execute(statement);
             } catch (Exception e) {
               fail("Error executing statement %s (%s)", statement, e);
             }

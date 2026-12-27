@@ -18,8 +18,10 @@
 package com.datastax.oss.driver.internal.core.metadata.schema.queries;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
@@ -32,12 +34,13 @@ import com.datastax.oss.driver.shaded.guava.common.collect.Iterators;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
-import org.junit.Before;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.quality.Strictness;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public abstract class SchemaQueriesTest {
 
   protected static final CqlIdentifier KS_ID = CqlIdentifier.fromInternal("ks");
@@ -50,7 +53,7 @@ public abstract class SchemaQueriesTest {
   @Mock protected DriverChannel driverChannel;
   protected EmbeddedChannel channel;
 
-  @Before
+  @BeforeEach
   public void setup() {
     // Whatever, not actually used because the requests are mocked
     when(config.getDuration(DefaultDriverOption.METADATA_SCHEMA_REQUEST_TIMEOUT))
@@ -66,7 +69,7 @@ public abstract class SchemaQueriesTest {
     AdminRow row = mock(AdminRow.class);
     assertThat(values.length % 2).as("Expecting an even number of parameters").isZero();
     for (int i = 0; i < values.length / 2; i++) {
-      when(row.getString(values[i * 2])).thenReturn(values[i * 2 + 1]);
+      lenient().when(row.getString(values[i * 2])).thenReturn(values[i * 2 + 1]);
     }
     return row;
   }
@@ -76,7 +79,8 @@ public abstract class SchemaQueriesTest {
   }
 
   protected static AdminResult mockResult(AdminResult next, AdminRow... rows) {
-    AdminResult result = mock(AdminResult.class);
+    // shared by all tests, some of which don't read every page or row
+    AdminResult result = mock(AdminResult.class, withSettings().strictness(Strictness.LENIENT));
     if (next == null) {
       when(result.hasNextPage()).thenReturn(false);
     } else {

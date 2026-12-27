@@ -20,13 +20,9 @@ package com.datastax.dse.driver.internal.core.type.codec.geometry;
 import com.datastax.dse.driver.api.core.data.geometry.Polygon;
 import com.datastax.dse.driver.internal.core.data.geometry.DefaultPoint;
 import com.datastax.dse.driver.internal.core.data.geometry.DefaultPolygon;
-import com.tngtech.java.junit.dataprovider.DataProvider;
-import com.tngtech.java.junit.dataprovider.DataProviderRunner;
-import com.tngtech.java.junit.dataprovider.UseDataProvider;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@RunWith(DataProviderRunner.class)
 public class PolygonCodecTest extends GeometryCodecTest<Polygon, PolygonCodec> {
   private static Polygon polygon =
       new DefaultPolygon(
@@ -39,19 +35,16 @@ public class PolygonCodecTest extends GeometryCodecTest<Polygon, PolygonCodec> {
     super(new PolygonCodec());
   }
 
-  @DataProvider
   public static Object[][] serde() {
     return new Object[][] {{null, null}, {polygon, polygon}};
   }
 
-  @DataProvider
   public static Object[][] format() {
     return new Object[][] {
       {null, "NULL"}, {polygon, "'POLYGON ((30 10, 40 40, 20 40, 10 20, 30 10))'"}
     };
   }
 
-  @DataProvider
   public static Object[][] parse() {
     return new Object[][] {
       {null, null},
@@ -64,15 +57,15 @@ public class PolygonCodecTest extends GeometryCodecTest<Polygon, PolygonCodec> {
     };
   }
 
-  @Test
-  @UseDataProvider("format")
+  @ParameterizedTest
+  @MethodSource("format")
   @Override
   public void should_format(Polygon input, String expected) {
     super.should_format(input, expected);
   }
 
-  @Test
-  @UseDataProvider("parse")
+  @ParameterizedTest
+  @MethodSource("parse")
   @Override
   public void should_parse(String input, Polygon expected) {
     super.should_parse(input, expected);

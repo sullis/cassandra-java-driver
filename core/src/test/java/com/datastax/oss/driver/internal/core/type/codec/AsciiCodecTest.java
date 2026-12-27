@@ -18,9 +18,10 @@
 package com.datastax.oss.driver.internal.core.type.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class AsciiCodecTest extends CodecTestBase<String> {
   public AsciiCodecTest() {
@@ -33,9 +34,9 @@ public class AsciiCodecTest extends CodecTestBase<String> {
     assertThat(encode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_encode_non_ascii() {
-    encode("hëllo");
+    assertThatThrownBy(() -> encode("hëllo")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -45,8 +46,8 @@ public class AsciiCodecTest extends CodecTestBase<String> {
     assertThat(decode(null)).isNull();
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void should_fail_to_decode_non_ascii() {
-    decode("0x68c3ab6c6c6f");
+    assertThatThrownBy(() -> decode("0x68c3ab6c6c6f")).isInstanceOf(IllegalArgumentException.class);
   }
 }
